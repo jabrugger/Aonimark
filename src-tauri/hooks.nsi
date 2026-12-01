@@ -95,9 +95,91 @@
   WriteRegStr SHCTX "Software\Classes\${AONIMARK_PROGID}\DefaultIcon" "" "${AONIMARK_FILE_ICON}"
 !macroend
 
+; "Open Markdown files with Aonimark": a box on the welcome page, ticked by
+; default, that decides whether the install takes `.md` and its siblings over.
+;
+; The template's APP_ASSOCIATE always writes the extension's default value, and
+; a hook cannot skip it, so an unticked box hands each extension back after the
+; fact (AONIMARK_RELEASE_EXTENSION, from POSTINSTALL). Either way Aonimark stays
+; in Open With, which is what AONIMARK_REGISTER_OPEN_WITH is for. And either way
+; a `.md\UserChoice` the user picked in Windows still wins over both.
+;
+; The welcome page is the only one this file can reach: it is included before
+; the template declares its pages, so the MUI_PAGE_CUSTOMFUNCTION_* defines
+; below are consumed by the first page, which is the welcome page.
+;
+; The choice is kept in the uninstall key, so a silent or passive install (an
+; update, which shows no pages) repeats it, and uninstalling forgets it. The key
+; is written as a literal: functions here are compiled before the template
+; defines UNINSTKEY and PRODUCTNAME. The macros below can use the defines,
+; because a macro expands where it is inserted.
+!define AONIMARK_UNINSTKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aonimark"
+!define AONIMARK_ASSOCIATE_VALUE "AssociateMarkdown"
+
+Var AonimarkAssociate
+Var AonimarkAssociateBox
+
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW AonimarkWelcomeShow
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE AonimarkWelcomeLeave
+
+; The previous choice, or ticked when there is none.
+!macro AONIMARK_LOAD_ASSOCIATE_CHOICE
+  ${If} $AonimarkAssociate == ""
+    ReadRegStr $AonimarkAssociate SHCTX "${AONIMARK_UNINSTKEY}" "${AONIMARK_ASSOCIATE_VALUE}"
+    ${IfThen} $AonimarkAssociate != "0" ${|} StrCpy $AonimarkAssociate "1" ${|}
+  ${EndIf}
+!macroend
+
+Function AonimarkWelcomeShow
+  !insertmacro AONIMARK_LOAD_ASSOCIATE_CHOICE
+  ; Under the welcome text, in the page's own white.
+  ${NSD_CreateCheckbox} 120u 172u 195u 12u "Open Markdown files (.md) with Aonimark"
+  Pop $AonimarkAssociateBox
+  SetCtlColors $AonimarkAssociateBox "" "FFFFFF"
+  ${If} $AonimarkAssociate == "1"
+    ${NSD_Check} $AonimarkAssociateBox
+  ${EndIf}
+FunctionEnd
+
+Function AonimarkWelcomeLeave
+  ${NSD_GetState} $AonimarkAssociateBox $0
+  ${If} $0 == ${BST_CHECKED}
+    StrCpy $AonimarkAssociate "1"
+  ${Else}
+    StrCpy $AonimarkAssociate "0"
+  ${EndIf}
+FunctionEnd
+
+; Give one extension back to whatever had it before APP_ASSOCIATE took it. The
+; backup is our own ProgID when this install replaces one that had the box
+; ticked; there is nothing earlier to restore then, so the value is cleared.
+!macro AONIMARK_RELEASE_EXTENSION EXT
+  ReadRegStr $0 SHCTX "Software\Classes\.${EXT}" "${AONIMARK_PROGID}_backup"
+  ${If} $0 == ""
+  ${OrIf} $0 == "${AONIMARK_PROGID}"
+    DeleteRegValue SHCTX "Software\Classes\.${EXT}" ""
+  ${Else}
+    WriteRegStr SHCTX "Software\Classes\.${EXT}" "" "$0"
+  ${EndIf}
+!macroend
+
+!macro AONIMARK_APPLY_ASSOCIATE_CHOICE
+  !insertmacro AONIMARK_LOAD_ASSOCIATE_CHOICE
+  WriteRegStr SHCTX "${AONIMARK_UNINSTKEY}" "${AONIMARK_ASSOCIATE_VALUE}" "$AonimarkAssociate"
+  ${If} $AonimarkAssociate != "1"
+    Push $0
+    !insertmacro AONIMARK_RELEASE_EXTENSION "md"
+    !insertmacro AONIMARK_RELEASE_EXTENSION "markdown"
+    !insertmacro AONIMARK_RELEASE_EXTENSION "mdown"
+    !insertmacro AONIMARK_RELEASE_EXTENSION "mkd"
+    Pop $0
+  ${EndIf}
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   !insertmacro AONIMARK_REGISTER_OPEN_WITH
   !insertmacro AONIMARK_REGISTER_FILE_ICON
+  !insertmacro AONIMARK_APPLY_ASSOCIATE_CHOICE
 
   ; The template registers the file associations through FileAssociation.nsh but
   ; never inserts that header's own UPDATEFILEASSOC, so Explorer can go on

@@ -592,8 +592,30 @@ describe('NSIS installer hooks', () => {
 					),
 					`hooks.nsi adds .${ext} to OpenWithProgids on install but never removes it on uninstall.`
 				);
+				assert.match(
+					hooks,
+					new RegExp(`!insertmacro\\s+AONIMARK_RELEASE_EXTENSION\\s+"${ext}"`),
+					`.${ext} is in bundle.fileAssociations but an unticked "Open Markdown files with Aonimark" ` +
+						'box never hands it back, so the install takes it over anyway.'
+				);
 			}
 		}
+	});
+
+	// The welcome-page box remembers its answer in the uninstall key, spelled as a
+	// literal because the hook's functions compile before the template defines
+	// UNINSTKEY. The template derives that key from productName; a rename that
+	// missed the literal would write the choice where nothing reads or removes it.
+	test('the association choice is kept in the uninstall key the template uses', () => {
+		if (installerHooks === undefined) return;
+		const hooks = readSource(`src-tauri/${installerHooks}`);
+		const productName = (JSON.parse(readSource('src-tauri/tauri.conf.json')) as { productName: string }).productName;
+		assert.match(
+			hooks,
+			new RegExp(
+				`!define\\s+AONIMARK_UNINSTKEY\\s+"Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\${productName}"`
+			)
+		);
 	});
 
 	// `File` fails the installer build when its source is missing, and NSIS only
