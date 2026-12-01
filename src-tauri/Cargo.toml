@@ -75,3 +75,13 @@ codegen-units = 1 # Compile crates one after another so the compiler can optimiz
 lto = true # Enables link to optimizations
 opt-level = "s" # Optimize for binary size
 strip = true # Remove debug symbols
+
+# A dev build kept full debug info for every dependency, which put target/debug
+# past 14 GB once `tauri dev`, `cargo test` and clippy had each built their own
+# copy. Line tables keep panics and backtraces pointing at our source; the
+# dependencies get none, as nobody here steps through Tauri or WebView2.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
