@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
-import { describe, test } from 'vitest';
+import { describe, onTestFinished, test } from 'vitest';
 
-import { Editor, defaultValueCtx, remarkStringifyOptionsCtx, rootCtx } from '@milkdown/kit/core';
+import { Editor, defaultValueCtx, editorViewCtx, remarkStringifyOptionsCtx, rootCtx } from '@milkdown/kit/core';
+import { Selection } from '@milkdown/prose/state';
+import type { EditorView } from '@milkdown/prose/view';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
 import { gfm } from '@milkdown/kit/preset/gfm';
 import { getMarkdown } from '@milkdown/kit/utils';
 
+import { blankAreaCaret, focusEditor, placeCaret } from '../src/lib/utils/editorFocus.js';
 import { splitFrontMatter, withLineEnding, wysiwygStringifyOptions } from '../src/lib/utils/wysiwygMarkdown.js';
 import { readSource, sampleFiles } from './sourceTree.js';
 
@@ -189,5 +192,76 @@ describe('opening WYSIWYG and switching back', () => {
 		for (const markdown of representable) {
 			assert.equal(await roundTrip(markdown), markdown);
 		}
+	});
+});
+
+describe('the caret is ready without a click', () => {
+	/** A real editor mounted the way WysiwygEditor mounts it: inside a scrolling surface. */
+	async function mountEditor(markdown: string) {
+		const surface = document.createElement('div');
+		document.body.append(surface);
+		const editor = await Editor.make()
+			.config((ctx) => {
+				ctx.set(rootCtx, surface);
+				ctx.set(defaultValueCtx, markdown);
+			})
+			.use(commonmark)
+			.use(gfm)
+			.create();
+		const view = editor.action((ctx) => ctx.get(editorViewCtx));
+		onTestFinished(() => {
+			void editor.destroy();
+			surface.remove();
+		});
+		return { surface, view };
+	}
+
+	/** The page around the text: Milkdown's wrapper, outside the editable itself. */
+	function page(view: EditorView): HTMLElement {
+		const wrapper = view.dom.parentElement;
+		assert.ok(wrapper);
+		return wrapper;
+	}
+
+	// The app opened as "Untitled" but swallowed every keystroke until the user
+	// found the first line and clicked exactly on it; New did the same.
+	test('a new document takes the keyboard with the caret at the start', async () => {
+		const { view } = await mountEditor('');
+		focusEditor(view);
+		assert.equal(document.activeElement, view.dom);
+		assert.equal(view.state.selection.from, Selection.atStart(view.state.doc).from);
+	});
+
+	test('an opened document takes the keyboard at the top', async () => {
+		const { view } = await mountEditor('# Title\n\nbody\n');
+		focusEditor(view);
+		assert.equal(document.activeElement, view.dom);
+		assert.equal(view.state.selection.$from.parent.textContent, 'Title');
+	});
+
+	test('a press below the last line puts the caret at the end', async () => {
+		const { surface, view } = await mountEditor('one\n\ntwo\n');
+		// jsdom lays nothing out, so the editable is a zero box at the origin and
+		// any press further down is below its last line.
+		const pos = blankAreaCaret(view, surface, { target: page(view), clientX: 50, clientY: 400, offsetX: 50 });
+		assert.equal(pos, Selection.atEnd(view.state.doc).from);
+		assert.ok(pos !== null);
+		placeCaret(view, pos);
+		assert.equal(document.activeElement, view.dom);
+		assert.equal(view.state.selection.$from.parent.textContent, 'two');
+	});
+
+	test('a press in the text is left to the editor', async () => {
+		const { surface, view } = await mountEditor('one\n');
+		const text = view.dom.querySelector('p');
+		assert.ok(text);
+		assert.equal(blankAreaCaret(view, surface, { target: text, clientX: 0, clientY: 0, offsetX: 0 }), null);
+	});
+
+	test('a press on the scrollbar or outside the surface is not a page press', async () => {
+		const { surface, view } = await mountEditor('one\n');
+		Object.defineProperty(surface, 'clientWidth', { configurable: true, value: 600 });
+		assert.equal(blankAreaCaret(view, surface, { target: surface, clientX: 605, clientY: 400, offsetX: 605 }), null);
+		assert.equal(blankAreaCaret(view, surface, { target: document.body, clientX: 0, clientY: 400, offsetX: 0 }), null);
 	});
 });

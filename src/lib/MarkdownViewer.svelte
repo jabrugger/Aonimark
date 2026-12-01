@@ -1007,6 +1007,17 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 		overflow: hidden;
 	}
 
+	/* The editor's pane fills the window under the title bar. Without this it
+	   is only as tall as the text: the space below is not the editor, so a
+	   click there does nothing, and a long document is cut off by the
+	   container's overflow instead of scrolling inside the editor. */
+	.pane {
+		display: flex;
+		flex: 1;
+		min-width: 0;
+		min-height: 0;
+	}
+
 	@keyframes fadeIn {
 		from { opacity: 0; }
 		to { opacity: 1; }

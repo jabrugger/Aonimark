@@ -47,6 +47,7 @@
 		type FindStatus,
 	} from '../utils/documentFind.js';
 	import FindBar from './FindBar.svelte';
+	import { blankAreaCaret, focusEditor, placeCaret } from '../utils/editorFocus.js';
 	import { splitFrontMatter, withLineEnding, wysiwygStringifyOptions } from '../utils/wysiwygMarkdown.js';
 
 	import '@milkdown/prose/view/style/prosemirror.css';
@@ -211,6 +212,9 @@
 			.create()
 			.then((created) => {
 				editor = created;
+				// Ready to type from the first moment: a new window, New and Open
+				// all mount a fresh editor, and none of them should need a click.
+				created.action((ctx) => focusEditor(ctx.get(editorViewCtx)));
 			});
 
 		return () => {
@@ -273,6 +277,19 @@
 		if (!url) return;
 		current.action(insert(`[${selected || url}](${url})`));
 		focus();
+	}
+
+	// A press on the page around the text (the margins, the space under the
+	// last line) puts the caret on the nearest line instead of doing nothing.
+	function onsurfacemousedown(e: MouseEvent) {
+		const surface = container;
+		if (!surface || e.button !== 0) return;
+		withView((view) => {
+			const pos = blankAreaCaret(view, surface, e);
+			if (pos === null) return;
+			e.preventDefault();
+			placeCaret(view, pos);
+		});
 	}
 
 	function withView(action: (view: EditorView) => void) {
@@ -416,7 +433,7 @@
 			onreplaceall={replaceEvery}
 			onclose={closeFind} />
 	{/if}
-	<div class="wysiwyg-surface" bind:this={container}></div>
+	<div class="wysiwyg-surface" role="presentation" bind:this={container} onmousedown={onsurfacemousedown}></div>
 </div>
 
 {#snippet renderToolIcon(id: string)}
