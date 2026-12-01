@@ -775,6 +775,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 							{@const tabId = tabManager.activeTabId}
 							<WysiwygEditor
 								value={tabManager.activeTab.rawContent}
+								documentPath={tabManager.activeTab.path}
 								language={settings.language}
 								onchange={(markdown) => tabManager.updateTabRawContent(tabId ?? '', markdown)}
 								onrequesturl={requestLinkUrl}

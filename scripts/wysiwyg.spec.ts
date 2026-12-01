@@ -9,6 +9,7 @@ import { gfm } from '@milkdown/kit/preset/gfm';
 import { getMarkdown } from '@milkdown/kit/utils';
 
 import { blankAreaCaret, focusEditor, placeCaret } from '../src/lib/utils/editorFocus.js';
+import { imageViews, loneImageTag, resolveImageSrc } from '../src/lib/utils/localImages.js';
 import { splitFrontMatter, withLineEnding, wysiwygStringifyOptions } from '../src/lib/utils/wysiwygMarkdown.js';
 import { readSource, sampleFiles } from './sourceTree.js';
 
@@ -263,5 +264,94 @@ describe('the caret is ready without a click', () => {
 		Object.defineProperty(surface, 'clientWidth', { configurable: true, value: 600 });
 		assert.equal(blankAreaCaret(view, surface, { target: surface, clientX: 605, clientY: 400, offsetX: 605 }), null);
 		assert.equal(blankAreaCaret(view, surface, { target: document.body, clientX: 0, clientY: 400, offsetX: 0 }), null);
+	});
+});
+
+describe('images show what the document points at', () => {
+	// After the preview went, nothing resolved an image path: a relative `src`
+	// loaded against the app's own origin and every local image was a broken
+	// icon. A README's lone `<img width="128">` showed as its HTML source.
+	const asset = (path: string) => `asset://${path}`;
+
+	test('a relative path resolves against the document folder', () => {
+		assert.equal(resolveImageSrc('assets/logo.png', 'C:\\docs\\README.md', asset), 'asset://C:\\docs\\assets\\logo.png');
+		assert.equal(resolveImageSrc('./a b.png', '/home/n/notes.md', asset), 'asset:///home/n/a b.png');
+		assert.equal(resolveImageSrc('../img/x%20y.png?raw=true', 'C:\\docs\\sub\\a.md', asset), 'asset://C:\\docs\\img\\x y.png');
+		assert.equal(resolveImageSrc('../../../x.png', 'C:\\a.md', asset), 'asset://C:\\x.png');
+	});
+
+	test('absolute paths and file URLs load from disk; web URLs as they are', () => {
+		assert.equal(resolveImageSrc('D:\\pics\\x.png', 'C:\\a.md', asset), 'asset://D:\\pics\\x.png');
+		assert.equal(resolveImageSrc('file:///C:/pics/x%20y.png', '', asset), 'asset://C:/pics/x y.png');
+		assert.equal(resolveImageSrc('/srv/x.png', '/home/n/a.md', asset), 'asset:///srv/x.png');
+		for (const url of ['https://example.com/x.png', 'data:image/png;base64,AA==', 'asset://localhost/x']) {
+			assert.equal(resolveImageSrc(url, 'C:\\a.md', asset), url);
+		}
+	});
+
+	test('a path with nothing to resolve against is left alone', () => {
+		// An unsaved document has no folder; on Windows `/x.png` names a repository root.
+		assert.equal(resolveImageSrc('logo.png', '', asset), 'logo.png');
+		assert.equal(resolveImageSrc('/docs/x.png', 'C:\\repo\\README.md', asset), '/docs/x.png');
+	});
+
+	test('only a lone img tag counts as an image', () => {
+		assert.deepEqual(loneImageTag(' <img src="a.png" width="128" alt="A chucao"> '), {
+			src: 'a.png',
+			alt: 'A chucao',
+			title: '',
+			width: '128',
+			height: '',
+		});
+		for (const html of ['<p><img src="a.png"></p>', '<img src="a.png"><img src="b.png">', '<img src="a.png"> text', '<details>', '<br>']) {
+			assert.equal(loneImageTag(html), null, html);
+		}
+	});
+
+	test('the editor draws both kinds of image, and saves the document unchanged', async () => {
+		const markdown = [
+			'# Title',
+			'',
+			'<img src="assets/icon.png" width="128" alt="Icon">',
+			'',
+			'![Shot](shots/a.png "A")',
+			'',
+			'<details>',
+			'<summary>x</summary>',
+			'',
+			'body',
+			'',
+			'</details>',
+			'',
+		].join('\n');
+		const root = document.createElement('div');
+		document.body.append(root);
+		const editor = await Editor.make()
+			.config((ctx) => {
+				ctx.set(rootCtx, root);
+				ctx.set(defaultValueCtx, markdown);
+				ctx.update(remarkStringifyOptionsCtx, (prev) => ({ ...prev, ...wysiwygStringifyOptions(markdown) }));
+			})
+			.use(commonmark)
+			.use(gfm)
+			.use(imageViews({ documentPath: () => 'C:\\repo\\README.md', toAssetUrl: asset }))
+			.create();
+		onTestFinished(() => {
+			void editor.destroy();
+			root.remove();
+		});
+
+		// `img[src]`: ProseMirror adds bare separator images of its own.
+		const images = [...root.querySelectorAll('img[src]')];
+		assert.deepEqual(
+			images.map((img) => [img.getAttribute('src'), img.getAttribute('width'), img.getAttribute('alt')]),
+			[
+				['asset://C:\\repo\\assets\\icon.png', '128', 'Icon'],
+				['asset://C:\\repo\\shots\\a.png', null, 'Shot'],
+			],
+		);
+		// Other HTML is still shown as its source.
+		assert.ok([...root.querySelectorAll('span[data-type="html"]')].some((span) => span.textContent?.startsWith('<details>')));
+		assert.equal(editor.action(getMarkdown()), markdown);
 	});
 });
