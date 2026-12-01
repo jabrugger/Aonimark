@@ -5,7 +5,7 @@
 
   [![GitHub Release](https://img.shields.io/github/v/release/jabrugger/Aonimark?style=flat-square)](https://github.com/jabrugger/Aonimark/releases/latest)
 
-  <p>A small, fast Markdown editor for Windows, macOS and Linux. You write in a rich editor; the file on disk stays plain Markdown.</p>
+  <p>A small, fast Markdown editor for Windows and Linux. You write in a rich editor; the file on disk stays plain Markdown.</p>
 </div>
 
 <br />
@@ -23,7 +23,7 @@ It is deliberately not a Word: there are no diagrams, maths, tabs, folders or ex
 
 ## Download
 
-Installers for Windows, macOS and Linux are on the [releases page](https://github.com/jabrugger/Aonimark/releases/latest).
+Installers for Windows and Linux are on the [releases page](https://github.com/jabrugger/Aonimark/releases/latest).
 
 ## Build from source
 

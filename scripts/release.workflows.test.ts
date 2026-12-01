@@ -191,11 +191,12 @@ describe('the release workflow', () => {
 		const feed = step(build.jobs['generate-update-feed'].steps, 'Generate latest.json').run ?? '';
 		const platforms = /platforms: \(\{([\s\S]*?)\} \| with_entries/.exec(feed)?.[1] ?? '';
 		const keys = [...platforms.matchAll(/"([a-z0-9_-]+)":/g)].map((m) => m[1]);
-		assert.ok(keys.length >= 5, `expected the five platform keys, found ${keys.length}`);
+		// One key per platform Aonimark ships for; macOS is not one of them.
+		assert.deepEqual([...keys].sort(), ['linux-x86_64', 'windows-aarch64', 'windows-x86_64']);
 		for (const key of keys) {
 			assert.match(
 				key,
-				/^(darwin|windows|linux)-[a-z0-9_]+$/,
+				/^(windows|linux)-[a-z0-9_]+$/,
 				`latest.json key "${key}" carries an installer suffix; Windows and Linux clients ` +
 					'cannot ask for one until the missing bundle type is fixed',
 			);
@@ -295,9 +296,11 @@ describe('the release workflow', () => {
 		// Whoever configures the secrets works from the runbook. A rename on either
 		// side sends them to create a secret nothing reads, and the bundle ships
 		// unsigned with a green build.
-		const env = step(build.jobs.build.steps, 'Import macOS signing certificate').env ?? {};
-		const secrets = [...new Set(Object.values(env).flatMap((value) => [...value.matchAll(/secrets\.([A-Z_0-9]+)/g)].map((m) => m[1])))];
-		assert.ok(secrets.length > 0, 'the signing step reads no secrets at all');
+		const env = build.jobs.build.steps.flatMap((s) => Object.values(s.env ?? {}));
+		const secrets = [...new Set(env.flatMap((value) => [...value.matchAll(/secrets\.([A-Z_0-9]+)/g)].map((m) => m[1])))]
+			// Actions issues GITHUB_TOKEN itself; nobody creates it.
+			.filter((name) => name !== 'GITHUB_TOKEN');
+		assert.ok(secrets.length > 0, 'the build steps read no secrets at all');
 		const releasing = readSource('RELEASING.md');
 		for (const name of secrets) {
 			assert.ok(releasing.includes(`\`${name}\``), `RELEASING.md never tells anyone to create ${name}`);
@@ -317,23 +320,6 @@ describe('the release workflow', () => {
 			.filter(([, job]) => /^(ubuntu|macos|windows)-latest$/.test(job['runs-on']))
 			.map(([id]) => id);
 		assert.deepEqual(drifting, [], 'a release job runs on a moving runner label');
-	});
-
-	test('official macOS artifacts are verified before upload and Tauri receives notarization credentials', () => {
-		const release = build.jobs.build.steps;
-		const buildStep = step(release, 'Build MacOS (Universal)');
-		assert.match(buildStep.env?.APPLE_PASSWORD ?? '', /secrets.APPLE_APP_SPECIFIC_PASSWORD/);
-		assert.match(buildStep.run ?? '', /unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID/);
-		const verifyIndex = release.findIndex((s) => s.name === 'Verify notarized macOS artifacts');
-		const uploadIndex = release.findIndex((s) => s.name === 'Upload MacOS Artifacts');
-		assert.ok(verifyIndex >= 0 && verifyIndex < uploadIndex);
-		const verify = release[verifyIndex];
-		assert.match(verify.if ?? '', /MACOS_DEVELOPER_ID/);
-		assert.match(verify.run ?? '', /stapler validate/);
-		assert.match(verify.run ?? '', /spctl.*-a/);
-		assert.match(verify.run ?? '', /certificate leaf = H/);
-		assert.match(verify.run ?? '', /tar -xzf/);
-		assert.match(verify.run ?? '', /hdiutil attach.*-readonly/);
 	});
 });
 

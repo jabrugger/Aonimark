@@ -26,7 +26,6 @@ body:
       options:
         - "Windows — installer (Aonimark_…_setup.exe)"
         - "Windows — portable (Aonimark_….exe)"
-        - "macOS — .dmg"
         - "Linux — AppImage"
         - "Linux — .deb"
         - "Linux — .rpm"
@@ -40,7 +39,7 @@ body:
     attributes:
       label: OS and version
       description: On Linux, add the desktop session and GPU driver — that is usually what localises the bug.
-      placeholder: "Windows 11 24H2 · macOS 26.1 · CachyOS, GNOME on Wayland, Intel Arc/Mesa"
+      placeholder: "Windows 11 24H2 · CachyOS, GNOME on Wayland, Intel Arc/Mesa"
     validations:
       required: true
 

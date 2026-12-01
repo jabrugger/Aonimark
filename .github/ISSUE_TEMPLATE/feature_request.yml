@@ -30,7 +30,6 @@ body:
       options:
         - "All platforms"
         - "Windows"
-        - "macOS"
         - "Linux"
         - "Not sure"
     validations:

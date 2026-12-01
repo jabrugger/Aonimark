@@ -24,9 +24,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: 'macos-15'
-            args: '--target universal-apple-darwin'
-            os-name: 'macos-universal'
           - platform: 'ubuntu-24.04'
             args: ''
             os-name: 'linux'
@@ -49,8 +46,6 @@ jobs:
 
       - name: install rust stable
         uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.os-name == 'macos-universal' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: name the runner image for the cache key
         run: echo "IMAGE_OS=$ImageOS" >> "$GITHUB_ENV"
@@ -117,10 +112,6 @@ jobs:
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/appimage/*.AppImage
             src-tauri/target/release/bundle/rpm/*.rpm
-            src-tauri/target/release/bundle/dmg/*.dmg
-            src-tauri/target/*/release/bundle/dmg/*.dmg
-            src-tauri/target/release/bundle/macos/*.app
-            src-tauri/target/*/release/bundle/macos/*.app
             src-tauri/target/release/*.exe
           if-no-files-found: warn
           retention-days: 7
