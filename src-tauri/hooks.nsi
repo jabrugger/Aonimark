@@ -11,6 +11,13 @@
 ; key through SHCTX so it follows `installMode`. Duplicating any of that from
 ; here overrides a choice the user was already given.
 
+; The finish page's "Create desktop shortcut" box starts unticked: the people
+; who use Aonimark mostly do not want installers scattering shortcuts, and the
+; box is still there for those who do. The template includes this file before
+; it declares that page, which is where MUI reads the define. An update
+; (`/UPDATE`) never creates the shortcut either way.
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
+
 ; The ProgID the bundler template registers the Markdown extensions under. It is
 ; `bundle.fileAssociations[].name` from tauri.conf.json verbatim -- the template
 ; expands `{{or association.name ext}}` into the APP_ASSOCIATE FILECLASS
