@@ -85,8 +85,9 @@ pub(crate) fn atomic_write(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // which is the *winner's* file, and the winner then failed its rename with
     // ENOENT. So uniqueness comes from a per-process counter rather than the
     // clock — its granularity does not separate two threads calling
-    // `SystemTime::now` back to back, which routinely read the same value. `create_new` still arbitrates across processes (a stale temp left
-    // by a dead process whose pid we inherited), hence the bounded retry.
+    // `SystemTime::now` back to back, which routinely read the same value.
+    // `create_new` still arbitrates across processes (a stale temp left by a
+    // dead process whose pid we inherited), hence the bounded retry.
     let (mut file, temp_path) = {
         let pid = std::process::id();
         let mut attempts = 0;
@@ -189,15 +190,16 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
 /// the same file?" — and exact string equality gets it wrong three ways:
 ///
 /// - **case**: `/notes/A.md` and `/notes/a.md` are one file on NTFS.
-/// - **Unicode normalization**: `café.md` spelled NFC and NFD are different
-///   code points, not different cases, and no amount of case folding makes
-///   those strings equal.
+/// - **Unicode normalization**: on a volume that normalizes names (a network
+///   share served from APFS, say), `café.md` spelled NFC and NFD is one file.
+///   Those are different code points, not different cases, so no amount of
+///   case folding makes the two strings equal.
 /// - **symlinks**: `notes/today.md` may be a link to `archive/2026-08-03.md`.
 ///
 /// Which of those hold is a property of the **volume**, not of the platform:
 /// Linux can mount a case-insensitive volume, and the folding table used is
-/// the volume's, not Unicode's. That is why this asks the filesystem via `realpath`
-/// (`std::fs::canonicalize`) instead of guessing with `to_lowercase` — the
+/// the volume's, not Unicode's. That is why this asks the filesystem via
+/// `realpath` (`std::fs::canonicalize`) instead of guessing with `to_lowercase` — the
 /// guess is wrong in both directions, and being wrong in the "these are the
 /// same file" direction merges two genuinely different documents.
 ///
