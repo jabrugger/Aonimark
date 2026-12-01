@@ -94,7 +94,7 @@ pub async fn canonicalize_path(path: String) -> Result<String, String> {
 
 /// Async because `reveal` blocks its caller until the file manager answers:
 /// on Windows it spawns a COM worker for `SHOpenFolderAndSelectItems` and
-/// joins it, on macOS it waits for `open -R`. Selecting a file on a network
+/// joins it. Selecting a file on a network
 /// volume makes that wait the share's, and on the main thread it would stall
 /// every window until it returns.
 #[tauri::command]
@@ -250,9 +250,8 @@ pub fn is_win11() -> bool {
 /// setting the variable by hand cannot make a package-managed install claim it
 /// is updatable.
 ///
-/// Windows and macOS are unaffected. Windows' updater runs the downloaded NSIS
-/// installer rather than overwriting anything in place, and macOS is the one
-/// platform where `bundle_type()` answers without the patch.
+/// Windows is unaffected: its updater runs the downloaded NSIS installer rather
+/// than overwriting anything in place.
 #[tauri::command]
 #[specta::specta]
 pub fn self_update_supported(app: AppHandle) -> bool {
@@ -275,7 +274,7 @@ fn self_update_supported_for(is_appimage: bool) -> bool {
 #[specta::specta]
 pub fn get_os_type() -> String {
     match std::env::consts::OS {
-        os @ ("macos" | "windows" | "linux") => os,
+        os @ ("windows" | "linux") => os,
         _ => "unknown",
     }
     .to_string()
@@ -319,8 +318,8 @@ pub(crate) mod tests {
 
     #[test]
     fn only_linux_gates_self_update() {
-        // Windows runs the downloaded NSIS installer and macOS replaces the
-        // bundle, so neither may be gated; on Linux only an AppImage updates.
+        // Windows runs the downloaded NSIS installer, so it may not be gated;
+        // on Linux only an AppImage updates.
         if cfg!(target_os = "linux") {
             assert!(self_update_supported_for(true));
             assert!(!self_update_supported_for(false));

@@ -6,7 +6,7 @@ import { beforeAll, describe, test } from 'vitest';
 // below are imported. The describe installs the one the tests use.
 (window as any).__TAURI_INTERNALS__ = {
 	metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
-	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'macos' : null),
+	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'windows' : null),
 };
 
 const { tabManager } = await import('../src/lib/stores/tabs.svelte.js');

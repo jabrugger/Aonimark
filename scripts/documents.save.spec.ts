@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, test } from 'vitest';
 // answers the settings store, which boots when the modules below are imported.
 (window as any).__TAURI_INTERNALS__ = {
 	metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
-	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'macos' : null),
+	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'windows' : null),
 };
 
 const { tabManager } = await import('../src/lib/stores/tabs.svelte.js');
@@ -67,7 +67,7 @@ describe('explicit save cancels auto-save', () => {
 					return Promise.resolve(null);
 				}
 				if (cmd === 'plugin:dialog|save') return Promise.resolve(nextSaveTarget);
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				return Promise.resolve(null);
 			},
 		};
@@ -234,7 +234,7 @@ describe('one write per tab in flight', () => {
 					});
 				}
 				if (cmd === 'plugin:dialog|save') return Promise.resolve(nextSaveTarget);
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				return Promise.resolve(null);
 			},
 		};
@@ -534,7 +534,7 @@ describe('rename file session', () => {
 					events.push(`rename:${args.newPath}`);
 					return null;
 				}
-				if (cmd === 'get_os_type') return 'macos';
+				if (cmd === 'get_os_type') return 'windows';
 				return null;
 			},
 		};
@@ -665,7 +665,7 @@ describe('untitled first save writes', () => {
 					return Promise.resolve(null);
 				}
 				if (cmd === 'plugin:dialog|save') return Promise.resolve(nextSaveTarget);
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				return Promise.resolve(null);
 			},
 		};
@@ -799,7 +799,7 @@ describe('lossy save refusal scope', () => {
 			metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
 			invoke: (command: string, args: Record<string, unknown>) => {
 				const cmd = command.replace(/^plugin:[^|]*\|/, '');
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				if (cmd === 'canonicalize_path') return Promise.resolve(args.path);
 				if (cmd === 'open_markdown_preview') return Promise.resolve([LOSSY, true, true]);
 				if (cmd === 'read_file_content_checked') return Promise.resolve([LOSSY, true]);
@@ -973,7 +973,7 @@ describe('document encoding round trip', () => {
 			metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
 			invoke: (command: string, args: Record<string, unknown>) => {
 				const cmd = command.replace(/^plugin:[^|]*\|/, '');
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				if (cmd === 'canonicalize_path') return Promise.resolve(args.path);
 				if (cmd === 'open_markdown_preview') {
 					return Promise.resolve([BODY, true, fileLossy, fileEncoding]);

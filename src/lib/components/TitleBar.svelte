@@ -9,7 +9,6 @@
 	import { t } from '../utils/i18n.js';
 	import { titlebarActionIds } from '../utils/titlebarToolbar.js';
 	import { shortcutLabel } from '../utils/shortcuts.js';
-	import { TitleBarPlatform } from '../stores/titleBarPlatform.svelte.js';
 	import { getVersion } from '@tauri-apps/api/app';
 import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelte.js';
 
@@ -28,6 +27,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 		onsaveFileAs,
 		onreloadFromDisk,
 		onexit,
+		oncheckupdates,
 		ononpenFileLocation,
 		ontoggleLiveMode,
 
@@ -49,6 +49,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 		onsaveFileAs?: () => void;
 		onreloadFromDisk?: () => void;
 		onexit?: () => void;
+		oncheckupdates?: () => void;
 		ononpenFileLocation: () => void;
 		ontoggleLiveMode: () => void;
 
@@ -66,10 +67,6 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 	let innerWidth = $state(1000);
 	let isCollapsed = $derived(innerWidth <= 450 || settings.zenMode);
 
-	const titleBarPlatform = new TitleBarPlatform();
-	let isMac = $derived(titleBarPlatform.isMac);
-	let modifier = $derived(titleBarPlatform.modifier);
-
 	let isWin11 = $state(false);
 	const popovers = new TitleBarPopovers();
 
@@ -84,11 +81,9 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 			});
 	});
 
-	// Windows and Linux only: on macOS the top of the screen is the menu bar, so
-	// a maximized window's tabs never sit on the screen edge (#823).
+	// A maximized window's title bar sits on the screen edge (#823).
 	let isMaximized = $state(false);
 	$effect(() => {
-		if (isMac) return;
 		const sync = () => appWindow.isMaximized().then((v) => (isMaximized = v)).catch(() => {});
 		sync();
 		const unlisten = appWindow.onResized(sync);
@@ -195,8 +190,8 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 
 <svelte:window bind:innerWidth />
 
-<div class="custom-title-bar {!isMac ? 'windows' : ''} {isMac ? 'native-mac' : ''}" class:maximized={isMaximized}>
-	{#if !isMac && !isWin11}
+<div class="custom-title-bar windows" class:maximized={isMaximized}>
+	{#if !isWin11}
 		<div class="window-top-border"></div>
 	{/if}
 	<div class="window-controls-left" data-tauri-drag-region>
@@ -247,7 +242,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 						y2="15"></line
 					></svg>
 				{t('menu.newFile', currentLanguage)}
-				<span class="menu-shortcut">{shortcutLabel('file-new', modifier)}</span>
+				<span class="menu-shortcut">{shortcutLabel('file-new')}</span>
 			</button>
 			<button
 				class="home-menu-item"
@@ -263,7 +258,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 						y2="10"></line
 					></svg>
 				{t('menu.openFile', currentLanguage)}
-				<span class="menu-shortcut">{shortcutLabel('file-open', modifier)}</span>
+				<span class="menu-shortcut">{shortcutLabel('file-open')}</span>
 			</button>
 					{#if currentFile !== '' || tabManager.activeTab}
 						<button
@@ -277,7 +272,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 								points="7 3 7 8 15 8"></polyline
 							></svg>
 						{t('menu.save', currentLanguage)}
-						<span class="menu-shortcut">{shortcutLabel('file-save', modifier)}</span>
+						<span class="menu-shortcut">{shortcutLabel('file-save')}</span>
 					</button>
 					<button
 						class="home-menu-item"
@@ -290,7 +285,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 								points="7 3 7 8 15 8"></polyline
 							></svg>
 						{t('menu.saveAs', currentLanguage)}
-						<span class="menu-shortcut">{shortcutLabel('file-save-as', modifier)}</span>
+						<span class="menu-shortcut">{shortcutLabel('file-save-as')}</span>
 					</button>
 					{#if currentFile !== ''}
 						<button
@@ -302,11 +297,21 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 							<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
 								><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15A9 9 0 1 1 18 5.64L23 10"></path></svg>
 							{t('menu.reloadFromDisk', currentLanguage)}
-							<span class="menu-shortcut">{shortcutLabel('file-reload', modifier)}</span>
+							<span class="menu-shortcut">{shortcutLabel('file-reload')}</span>
 						</button>
 					{/if}
 					{/if}
 					<div class="home-menu-divider"></div>
+					<button
+						class="home-menu-item"
+						onclick={() => {
+							popovers.homeMenuOpen = false;
+							oncheckupdates?.();
+						}}>
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+							><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+						{t('menu.checkForUpdates', currentLanguage)}
+					</button>
 					<button
 					class="home-menu-item"
 					onclick={() => {
@@ -316,7 +321,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
 						><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
 					{t('menu.exit', currentLanguage)}
-					<span class="menu-shortcut">{shortcutLabel('app-exit', modifier)}</span>
+					<span class="menu-shortcut">{shortcutLabel('app-exit')}</span>
 				</button>
 					<div class="home-menu-divider"></div>
 					<button
@@ -427,7 +432,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 							{/if}
 						</svg>
 						<span class="action-label">{t('menu.zenMode', currentLanguage)}</span>
-						<span class="menu-shortcut">{shortcutLabel('toggle-zen-mode', modifier)}</span>
+						<span class="menu-shortcut">{shortcutLabel('toggle-zen-mode')}</span>
 					</button>
 				{:else if id === 'open_loc'}
 					<button
@@ -456,14 +461,14 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 							onreloadFromDisk?.();
 						}}
 						aria-label={t('tooltip.reloadFromDisk', currentLanguage)}
-											onmouseenter={(e) => showTooltip(e, t('tooltip.reloadFromDisk', currentLanguage), shortcutLabel('file-reload', modifier))}
+											onmouseenter={(e) => showTooltip(e, t('tooltip.reloadFromDisk', currentLanguage), shortcutLabel('file-reload'))}
 						onmousedown={(e) => e.preventDefault()}
 						onmouseleave={hideTooltip}
 						transition:fly={{ x: 10, duration: 200 }}>
 						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
 							><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15A9 9 0 1 1 18 5.64L23 10"></path></svg>
 						<span class="action-label">{t('menu.reloadFromDisk', currentLanguage)}</span>
-						<span class="menu-shortcut">{shortcutLabel('file-reload', modifier)}</span>
+						<span class="menu-shortcut">{shortcutLabel('file-reload')}</span>
 					</button>
 				{:else if id === 'live'}
 					<button
@@ -569,31 +574,29 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 	</div>
 
 	<div class="window-controls-right" data-tauri-drag-region>
-		{#if !isMac}
-			<button class="control-btn" onclick={() => appWindow.minimize()} aria-label={t('common.minimize', currentLanguage)}>
-				<svg width="12" height="12" viewBox="0 0 12 12"><rect fill="currentColor" width="10" height="1" x="1" y="6" /></svg>
-			</button>
-			<button
-				class="control-btn maximize-btn"
-				onclick={() => appWindow.toggleMaximize()}
-				aria-label={t(isMaximized ? 'common.restore' : 'common.maximize', currentLanguage)}>
-				{#if isMaximized}
-					<!-- Windows' restore glyph: an 8px square, with a second one 2px up and right behind it. -->
-					<svg width="12" height="12" viewBox="0 0 12 12"
-						><g fill="none" stroke="currentColor" stroke-width="1"
-							><rect width="7" height="7" x="1.5" y="3.5" /><path d="M3.5 3V1.5h7v7H9" /></g
-						></svg>
-				{:else}
-					<svg width="12" height="12" viewBox="0 0 12 12"><rect fill="none" stroke="currentColor" stroke-width="1" width="9" height="9" x="1.5" y="1.5" /></svg>
-				{/if}
-			</button>
-			<button
-				class="control-btn close-btn"
-				onclick={() => appWindow.close()}
-				aria-label={t('common.close', currentLanguage)}>
-				<svg width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M11 1.7L10.3 1 6 5.3 1.7 1 1 1.7 5.3 6 1 10.3 1.7 11 6 6.7 10.3 11 11 10.3 6.7 6z" /></svg>
-			</button>
-		{/if}
+		<button class="control-btn" onclick={() => appWindow.minimize()} aria-label={t('common.minimize', currentLanguage)}>
+			<svg width="12" height="12" viewBox="0 0 12 12"><rect fill="currentColor" width="10" height="1" x="1" y="6" /></svg>
+		</button>
+		<button
+			class="control-btn maximize-btn"
+			onclick={() => appWindow.toggleMaximize()}
+			aria-label={t(isMaximized ? 'common.restore' : 'common.maximize', currentLanguage)}>
+			{#if isMaximized}
+				<!-- Windows' restore glyph: an 8px square, with a second one 2px up and right behind it. -->
+				<svg width="12" height="12" viewBox="0 0 12 12"
+					><g fill="none" stroke="currentColor" stroke-width="1"
+						><rect width="7" height="7" x="1.5" y="3.5" /><path d="M3.5 3V1.5h7v7H9" /></g
+					></svg>
+			{:else}
+				<svg width="12" height="12" viewBox="0 0 12 12"><rect fill="none" stroke="currentColor" stroke-width="1" width="9" height="9" x="1.5" y="1.5" /></svg>
+			{/if}
+		</button>
+		<button
+			class="control-btn close-btn"
+			onclick={() => appWindow.close()}
+			aria-label={t('common.close', currentLanguage)}>
+			<svg width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M11 1.7L10.3 1 6 5.3 1.7 1 1 1.7 5.3 6 1 10.3 1.7 11 6 6.7 10.3 11 11 10.3 6.7 6z" /></svg>
+		</button>
 	</div>
 </div>
 
@@ -640,10 +643,6 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 		gap: 12px;
 		position: relative;
 		z-index: 10000;
-	}
-
-	.custom-title-bar.native-mac .window-controls-left {
-		padding-left: 78px;
 	}
 
 	.title-actions-container {

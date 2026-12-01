@@ -41,9 +41,8 @@ export function label(parts: {
 }
 
 export const PLATFORMS = [
-	{ name: 'macOS', osType: 'macos', mac: true },
-	{ name: 'Windows', osType: 'windows', mac: false },
-	{ name: 'Linux', osType: 'linux', mac: false },
+	{ name: 'Windows', osType: 'windows' },
+	{ name: 'Linux', osType: 'linux' },
 ] as const;
 
 /**
@@ -112,7 +111,7 @@ export function documentKeymap(osType: string): Map<Chord, ViewerCommand> {
 		}
 	}
 	assert.ok(
-		map.size > 15,
+		map.size >= 12,
 		`the document dispatcher answered ${map.size} chords; the harness is not running the real function`,
 	);
 	return map;
@@ -174,22 +173,19 @@ const KEY_NAMES: Record<string, string> = {
  * A registry chord as the harness spells the same chord.
  *
  * The registry is written for a reader (`Mod+Shift+E`); a label puts the
- * modifiers in a fixed order (`Shift+Meta+E` on macOS, `Ctrl+Shift+E`
- * elsewhere). Translating in this direction keeps the registry human-facing,
+ * modifiers in a fixed order (`Ctrl+Shift+E`). Translating in this direction keeps the registry human-facing,
  * and a mistake here makes assertions FAIL rather than pass, because the
  * comparison is against chords the real code produced.
  */
-export function toMonacoLabel(chord: string, mac: boolean): Chord {
+export function toMonacoLabel(chord: string): Chord {
 	return chord
 		.split(' ')
 		.map((single) => {
 			const parts = single.split('+');
 			const key = parts.pop()!;
 			const mods = new Set(parts);
-			const ctrl = mods.has('Ctrl') || (mods.has('Mod') && !mac);
-			// A literal `Meta` stays Meta on every platform, the same way a literal
-			// `Ctrl` does.
-			const meta = mods.has('Meta') || (mods.has('Mod') && mac);
+			const ctrl = mods.has('Ctrl') || mods.has('Mod');
+			const meta = mods.has('Meta');
 			return [ctrl && 'Ctrl', mods.has('Shift') && 'Shift', mods.has('Alt') && 'Alt', meta && 'Meta', KEY_NAMES[key] ?? key]
 				.filter(Boolean)
 				.join('+');

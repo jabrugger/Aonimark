@@ -7,8 +7,8 @@ import { hasRealFilePath } from './tabFileActions.js';
  * directly without the store having to build a wrapper object.
  */
 /**
- * The last segment of `path`, splitting on both `/` and `\\` so a Windows path
- * read on macOS (or the reverse) still names its file. `''` for an empty path
+ * The last segment of `path`, splitting on both `/` and `\\` so a path
+ * spelled with either separator still names its file. `''` for an empty path
  * or one ending in a separator; each caller picks its own fallback.
  */
 export function basename(path: string): string {

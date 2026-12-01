@@ -42,7 +42,7 @@ describe('save from reading mode', () => {
 	};
 
 	/** Mod+S, with no other modifier. */
-	const MOD_S = { key: 's', code: 'KeyS', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false };
+	const MOD_S = { key: 's', code: 'KeyS', ctrlKey: true, shiftKey: false, altKey: false };
 
 	test('Ctrl+S is not gated on the editor being visible', () => {
 		// The defect was a `if (isEditing || isSplit)` around the branch. Asked as a
@@ -138,23 +138,6 @@ describe('file associations', () => {
 			extensions,
 			MARKDOWN_LINK_EXTENSIONS.filter((ext) => ext !== 'txt'),
 		);
-	});
-
-	// macOS ignores `ext` once an association has a content type, and its
-	// Markdown type (net.daringfireball.markdown, owned by the system) only tags
-	// .md and .markdown. Any other extension must sit in an association with no
-	// content type or MIME type, or it gets a dynamic UTI that no association
-	// claims and Markpad drops out of Finder's Open With. One name keeps a single
-	// Windows ProgID, which hooks.nsi registers under.
-	test('macOS claims extensions outside the system Markdown type by extension', () => {
-		for (const association of config.bundle.fileAssociations) {
-			if (association.contentTypes) {
-				assert.deepEqual(association.ext, ['md', 'markdown']);
-			} else {
-				assert.equal(association.mimeType, undefined);
-			}
-			assert.equal(association.name, 'Markdown File');
-		}
 	});
 });
 

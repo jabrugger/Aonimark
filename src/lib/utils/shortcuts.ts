@@ -35,9 +35,6 @@ import type { TranslationKey } from './i18n.js';
 
 type ShortcutGroup = 'file' | 'view' | 'window';
 
-/** The platforms the app distinguishes, spelled the way `settings.osType` does. */
-type ShortcutPlatform = 'macos' | 'windows' | 'linux';
-
 export type ShortcutEntry = {
 	/**
 	 * Stable id.
@@ -50,16 +47,12 @@ export type ShortcutEntry = {
 	 * menu, in all 26 locales.
 	 */
 	readonly labelKey: TranslationKey;
-	/** The label on macOS, where the app menu names the command differently. */
-	readonly macosLabelKey?: TranslationKey;
 	/** A note on where the chord works, for a command that is not everywhere. */
 	readonly hintKey?: TranslationKey;
 	/**
 	 * The chords, most-advertised first. Written in the spelling the CODE uses,
-	 * which is not always the spelling a user reads: `Mod` renders as `Cmd` on
-	 * macOS and `Ctrl` elsewhere, and `Alt` renders as `Opt` on macOS. A
-	 * literal `Ctrl` stays `Ctrl` on every platform, which is what tab cycling
-	 * actually binds.
+	 * which is not always the spelling a user reads: `Mod` renders as `Ctrl`
+	 * (see `formatChord`).
 	 *
 	 * Consumers with room for one chord (the app menu, the toolbar tooltip) show
 	 * `chords[0]`; the panel shows all of them.
@@ -82,12 +75,6 @@ export type ShortcutEntry = {
 	 * `tabManager.cycleTab`, so nothing could tell them apart.
 	 */
 	readonly documentCommands?: readonly ViewerCommand[];
-	/**
-	 * Platforms where the document handler deliberately stays out of the way.
-	 * Only Quit uses this: on macOS the native menu owns `Cmd+Q` and the
-	 * handler returns early, so the chord is real but answered somewhere else.
-	 */
-	readonly documentExempt?: readonly ShortcutPlatform[];
 };
 
 /**
@@ -156,25 +143,16 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
 	{
 		id: 'app-exit',
 		labelKey: 'menu.exit',
-		// The macOS app menu says "Quit Markpad"; Windows and Linux say "Exit".
-		macosLabelKey: 'menu.quit',
 		chords: ['Mod+Q'],
 		group: 'file',
 		documentCommands: ['app-exit'],
-		// On macOS the document handler returns before this branch; the native
-		// menu's Quit answers it.
-		documentExempt: ['macos'],
 	},
 
 	// ---------------------------------------------------------------- view
 	{
 		id: 'toggle-zen-mode',
 		labelKey: 'menu.zenMode',
-		// Z for zen, at the third address this command has had. Mod+Shift+Z was
-		// redo's only binding on macOS; Mod+Shift+D was free but sat in the same
-		// Mod+Shift row the six formatting commands live in, and moving it out
-		// leaves that row to the formatting verbs. See the note at the keybinding
-		// in Editor.svelte.
+		// Z for zen, out of the Mod+Shift row the formatting commands live in.
 		chords: ['Mod+Alt+Z'],
 		group: 'view',
 		documentCommands: ['toggle-zen-mode'],
@@ -194,51 +172,12 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
 ];
 
 /**
- * The modifier word each platform spells `Mod` with.
- *
- * Takes the raw `settings.osType` rather than `ShortcutPlatform`, because that
- * store field also carries `'unknown'` while the Tauri call that resolves it is
- * still in flight. Every caller that has an os type and needs a modifier goes
- * through here, so `=== 'macos' ? 'Cmd' : 'Ctrl'` is written once.
+ * A chord template as a user reads it: `Mod` is the Ctrl key on every platform
+ * Aonimark ships for. Everything else — `Shift`, `Alt`, `F5`, the key itself —
+ * is already the literal printed on the key.
  */
-export function modifierFor(platform: string): 'Cmd' | 'Ctrl' {
-	return platform === 'macos' ? 'Cmd' : 'Ctrl';
-}
-
-/**
- * The words each platform prints on the keys the two platforms name
- * differently, keyed by that platform's `Mod` word.
- *
- * `Cmd` IS macOS here, and nothing else produces these two values: they come
- * from `modifierFor` above, which is the one place the os type is read. So a
- * caller holding a modifier has already told this table which platform it is
- * rendering for, even though it never passes a platform.
- *
- * `Ctrl` and `Shift` are absent on purpose — a Mac keyboard prints `control`
- * and `shift`, so those words need no translation. `Alt` is here because it
- * needs one: Apple keyboards print `⌥ option` and the word "Alt" appears on no
- * modern Mac keyboard.
- */
-const PLATFORM_KEY_WORDS = {
-	Cmd: { Mod: 'Cmd', Alt: 'Opt' },
-	Ctrl: { Mod: 'Ctrl', Alt: 'Alt' },
-} as const;
-
-/**
- * A chord template as a user should read it on `modifier`'s platform.
- *
- * The keys whose NAME differs across platforms are substituted — `Mod` and
- * `Alt`, per `PLATFORM_KEY_WORDS`. Everything else — `Ctrl`, `Shift`, `F5`,
- * the key itself — is already the literal the key carries on both.
- *
- * `Alt` used to be in that second list, and that was wrong: the panel advertised
- * `Alt+Left` to a Mac user, who has no key called Alt to press. Adding a modifier
- * that macOS renames without adding it here fails
- * `scripts/shortcuts.test.ts`.
- */
-export function formatChord(chord: string, modifier: 'Cmd' | 'Ctrl'): string {
-	const words: Record<string, string> = PLATFORM_KEY_WORDS[modifier];
-	return chord.replace(/\b(?:Mod|Alt)\b/g, (token) => words[token]);
+export function formatChord(chord: string): string {
+	return chord.replace(/\bMod\b/g, 'Ctrl');
 }
 
 const byId = new Map(SHORTCUTS.map((entry) => [entry.id, entry]));
@@ -248,9 +187,9 @@ const byId = new Map(SHORTCUTS.map((entry) => [entry.id, entry]));
  * command has no shortcut. This is what the app menu and the toolbar tooltip
  * call, so neither of them holds a literal any more.
  */
-export function shortcutLabel(id: string, modifier: 'Cmd' | 'Ctrl'): string | undefined {
+export function shortcutLabel(id: string): string | undefined {
 	const entry = byId.get(id);
-	return entry ? formatChord(entry.chords[0], modifier) : undefined;
+	return entry ? formatChord(entry.chords[0]) : undefined;
 }
 
 type ShortcutSection = {

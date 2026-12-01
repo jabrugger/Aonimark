@@ -9,12 +9,10 @@ import { fade } from 'svelte/transition';
 	import WysiwygEditor from './components/WysiwygEditor.svelte';
 	import Modal from './components/Modal.svelte';
 	import UpdateDialog from './components/UpdateDialog.svelte';
-	import { updateStore } from './stores/update.svelte.js';
 	import Toast from './components/Toast.svelte';
 	import { createWindowExit } from './sessions/windowExit.js';
 	import { createExternalChange } from './sessions/externalChange.svelte.js';
 	import { autoSaveFailureNeedsToast, isAutoSaveEligible } from './utils/autoSaveTimer.js';
-	import { buildMenuModel, installAppMenu, type MenuAction } from './utils/appMenu.js';
 import { hasMarkdownLinkExtension, MARKDOWN_OPEN_FILTERS } from './utils/markdownLinks.js';
 import { ChoiceDialog } from './utils/choiceDialog.svelte.js';
 
@@ -24,6 +22,7 @@ import { tabManager } from './stores/tabs.svelte.js';
 import { viewerCommandTable } from './utils/viewerCommands.js';
 import { dispatchViewerKey, type KeyContext, type ViewerCommand } from './utils/viewerKeymap.js';
 import { resolveTheme, settings, wheelZoomFactor } from './stores/settings.svelte.js';
+import { updateStore } from './stores/update.svelte.js';
 import { t } from './utils/i18n.js';
 import { createWindowSession } from './sessions/windowSession.svelte.js';
 import { createBoundedWriter, restoreRecords, recoverySnapshot } from './sessions/unsavedRecovery.js';
@@ -577,7 +576,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 	}
 
 	function handleWheel(e: WheelEvent) {
-		if (e.ctrlKey || e.metaKey) {
+		if (e.ctrlKey) {
 			settings.zoomBy(wheelZoomFactor(e.deltaY));
 		}
 	}
@@ -588,7 +587,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 	/*
 	 * `viewerKeymap.ts` decides which command a keystroke means. This maps each
 	 * command to the function that runs it. Every command is preventDefaulted
-	 * here. An unbound chord or macOS ⌘Q comes back null
+	 * here. An unbound chord comes back null
 	 * and is not prevented.
 	 */
 	function keyContext(): KeyContext {
@@ -619,39 +618,6 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 		viewerCommands[command]();
 	}
 
-	/*
-	 * The macOS menu bar. The focused window installs its own, so every click
-	 * lands here. Rebuilt whenever what it shows changes, and after every click:
-	 * AppKit flips a check item itself, and a click that changes nothing (one
-	 * the dialog guard below refuses) would otherwise leave its mark wrong.
-	 */
-	let menuRevision = $state(0);
-	// `isFocused` starts out true; the menu waits for the real answer.
-	let focusKnown = $state(false);
-
-	$effect(() => {
-		if (settings.osType !== 'macos' || !focusKnown || !isFocused) return;
-		void menuRevision;
-		const model = buildMenuModel({
-			language: settings.language,
-			liveMode,
-		});
-		void installAppMenu(model, runMenuAction, () => isFocused);
-	});
-
-	function runMenuAction(action: MenuAction) {
-		menuRevision++;
-		if ('viewer' in action && action.viewer === 'app-exit') return void appExit();
-		// A dialog leaves its chords unprevented, so they reach the menu.
-		const context = keyContext();
-		if (context.mode !== 'app' || context.dialogOpen) return;
-		if ('viewer' in action) return runViewerCommand(action.viewer);
-		switch (action.app) {
-			case 'check-updates':
-				return updateStore.openDialog();
-		}
-	}
-
 	function handleKeyDown(e: KeyboardEvent) {
 		dispatchViewerKey(e, keyContext(), runViewerCommand);
 	}
@@ -666,7 +632,6 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 			const init = async () => {
 				const appWindow = getCurrentWindow();
 				if (isDisposed) return;
-				// Before the restore below: the macOS menu follows focus from here on.
 				unlisteners.push(
 					await appWindow.onFocusChanged(({ payload: focused }) => {
 						isFocused = focused;
@@ -674,7 +639,6 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 					}),
 				);
 				isFocused = await appWindow.isFocused();
-				focusKnown = true;
 
 			await windowSession.restore();
 			if (isDisposed) return;
@@ -730,7 +694,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 				return;
 			}
 
-			// Startup-file delivery (argv / macOS Opened-before-ready stash).
+			// Startup-file delivery (argv, and files a second launch handed over).
 			// Every window asks; Rust hands the launch's files out once, to the
 			// launch window, so a detached window never re-opens them.
 			try {
@@ -769,6 +733,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 	onsaveFileAs={saveContentAs}
 	onreloadFromDisk={reloadFromDisk}
 	onexit={appExit}
+	oncheckupdates={() => void updateStore.openDialog()}
 	ononpenFileLocation={openFileLocation}
 	ontoggleLiveMode={toggleLiveMode}
 	onresetZoom={() => settings.resetZoom()}

@@ -317,7 +317,7 @@ describe('the release workflow', () => {
 		assert.equal(build.concurrency?.['cancel-in-progress'], false);
 		// Every runner a job names directly is a version, not a moving label.
 		const drifting = Object.entries(build.jobs)
-			.filter(([, job]) => /^(ubuntu|macos|windows)-latest$/.test(job['runs-on']))
+			.filter(([, job]) => /^(ubuntu|windows)-latest$/.test(job['runs-on']))
 			.map(([id]) => id);
 		assert.deepEqual(drifting, [], 'a release job runs on a moving runner label');
 	});

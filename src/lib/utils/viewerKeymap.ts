@@ -35,7 +35,8 @@ export type KeyStroke = {
 	readonly key: string;
 	readonly code: string;
 	readonly ctrlKey: boolean;
-	readonly metaKey: boolean;
+	/** The Windows key. No chord uses it; F5 has to see that it is up. */
+	readonly metaKey?: boolean;
 	readonly shiftKey: boolean;
 	readonly altKey: boolean;
 	readonly target?: EventTarget | null;
@@ -46,8 +47,7 @@ export type KeyStroke = {
  * AltGr typing a character, not a Ctrl+Alt chord.
  *
  * Windows sends AltGr as Ctrl+Alt, so on a Polish layout AltGr+Z (ż) is also
- * Ctrl+Alt+Z. The AltGraph modifier is what tells them apart. `ctrlKey` is
- * required so this cannot touch macOS, where the chords are Cmd+Option.
+ * Ctrl+Alt+Z. The AltGraph modifier is what tells them apart.
  */
 function isAltGraphChord(e: Pick<KeyStroke, 'ctrlKey' | 'getModifierState'>): boolean {
 	return e.ctrlKey && e.getModifierState?.('AltGraph') === true;
@@ -76,14 +76,14 @@ export type KeyContext = {
 /**
  * The command this keystroke means, or null for one the app does not bind.
  *
- * Null is also the answer for a chord left to something else, such as macOS's
- * ⌘Q, which the native menu owns. The caller preventDefaults exactly when this
+ * The caller preventDefaults exactly when this
  * returns a command.
  */
 export function viewerCommandFor(e: KeyStroke, context: KeyContext): ViewerCommand | null {
 	if (context.mode !== 'app' || context.dialogOpen) return null;
 
-	const cmdOrCtrl = e.ctrlKey || e.metaKey;
+	// Ctrl, not the Windows key: Win+N, Win+S and the rest are the shell's.
+	const ctrl = e.ctrlKey;
 	const key = e.key.toLowerCase();
 	const code = e.code;
 
@@ -91,13 +91,12 @@ export function viewerCommandFor(e: KeyStroke, context: KeyContext): ViewerComma
 	 * The three modifier shapes almost every branch below wants, named once.
 	 *
 	 * A chord means the modifiers it names AND the absence of the ones it does
-	 * not. Half the branches here used to say only `cmdOrCtrl && key === …`,
+	 * not. Half the branches here used to say only `ctrl && key === …`,
 	 * which is not `Mod+X` — it is `Mod+X` plus its whole Shift/Alt cross
-	 * product. `Mod+W` was the expensive case: Shift+Cmd+W and Alt+Cmd+W are
+	 * product. `Mod+W` was the expensive case: Ctrl+Shift+W and Ctrl+Alt+W are
 	 * what a user reaches for when they mean "close the window" or "close
 	 * everything", and both silently closed one document instead. `Mod+Q`,
-	 * `Mod+E`, `Mod+S`, `Mod+,` and the zoom chords all had the same hole, and
-	 * on macOS Shift+Cmd+Q — Log Out — reached the window-close branch.
+	 * `Mod+E`, `Mod+S`, `Mod+,` and the zoom chords all had the same hole.
 	 *
 	 * The guard is here rather than repeated in fourteen branches so that a
 	 * branch added later INHERITS it by reaching for `mod`, instead of having
@@ -112,30 +111,23 @@ export function viewerCommandFor(e: KeyStroke, context: KeyContext): ViewerComma
 	 * `modAlt` also refuses AltGr, which Windows sends as Ctrl+Alt: that key is
 	 * typing a character, and every Mod+Alt branch inherits the refusal here.
 	 */
-	const mod = cmdOrCtrl && !e.shiftKey && !e.altKey;
-	const modShift = cmdOrCtrl && e.shiftKey && !e.altKey;
-	const modAlt = cmdOrCtrl && !e.shiftKey && e.altKey && !isAltGraphChord(e);
+	const mod = ctrl && !e.shiftKey && !e.altKey;
+	const modShift = ctrl && e.shiftKey && !e.altKey;
+	const modAlt = ctrl && !e.shiftKey && e.altKey && !isAltGraphChord(e);
 
-	// The macOS application menu owns ⌘Q: left unprevented, it reaches the
-	// menu's Quit.
-	if (context.osType === 'macos' && mod && key === 'q') return null;
-
-	if (!cmdOrCtrl && !e.shiftKey && !e.altKey && code === 'F5') return 'reload-from-disk';
+	if (!ctrl && !e.shiftKey && !e.altKey && !e.metaKey && code === 'F5') return 'reload-from-disk';
 	// Nothing catches the Shift and Alt variants on the way past: they are not
 	// another command in disguise, they are a user asking the WINDOW manager
 	// for something. Leaving them unhandled — and unprevented — is what lets
 	// the OS answer them, which is strictly better than answering with the one
 	// irreversible thing the app can do.
 	if (mod && key === 'w') return 'close-file';
-	// Windows only: Ctrl+F4 closes a document there. On macOS it is no
-	// convention, and F4 usually runs a system function before the app sees it.
-	// A bare `osType` check rather than `platformOf`, which folds Linux into
-	// Windows. `'unknown'` at startup does not match, so it fails closed.
+	// Windows only: Ctrl+F4 closes a document there, and is no convention on
+	// Linux. `'unknown'` at startup does not match, so it fails closed.
 	if (context.osType === 'windows' && mod && code === 'F4') return 'close-file';
 	if (mod && key === 'n') return 'new-file';
 	if (mod && key === 'o') return 'open-file';
 	if (mod && key === 'q') return 'app-exit';
-	// `code`, not `key`: Option turns Z into Ω on a Mac.
 	if (modAlt && code === 'KeyZ') return 'toggle-zen-mode';
 	// Save As, then Save: Shift tells them apart.
 	if (modShift && key === 's') return 'save-as';
@@ -151,7 +143,7 @@ export function viewerCommandFor(e: KeyStroke, context: KeyContext): ViewerComma
 	// own. (The keymap harness only ever fires unshifted characters, so it sees
 	// the `=` half of this and never the `+` half; `shortcuts.spec.ts` fires
 	// the `+` half directly.)
-	if (cmdOrCtrl && !e.altKey && (key === '+' || (key === '=' && !e.shiftKey))) return 'zoom-in';
+	if (ctrl && !e.altKey && (key === '+' || (key === '=' && !e.shiftKey))) return 'zoom-in';
 	if (mod && key === '-') return 'zoom-out';
 	if (mod && key === '0') return 'zoom-reset';
 	if (mod && key === ',') return 'open-settings';

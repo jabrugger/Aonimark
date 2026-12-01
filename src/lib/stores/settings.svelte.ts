@@ -1,7 +1,7 @@
 import { commands } from '../bindings.js';
 import { getSupportedLanguages, type LanguageCode } from '../utils/i18n.js';
 
-export type OSType = 'macos' | 'windows' | 'linux' | 'unknown';
+export type OSType = 'windows' | 'linux' | 'unknown';
 
 export type { LanguageCode };
 
@@ -9,9 +9,9 @@ export type ThemeSetting = 'system' | 'light' | 'dark';
 
 const DEFAULT_THEME: ThemeSetting = 'system';
 
-/** The four the backend can answer `get_os_type` with. */
+/** The three the backend can answer `get_os_type` with. */
 function isOSType(value: unknown): value is OSType {
-	return value === 'macos' || value === 'windows' || value === 'linux' || value === 'unknown';
+	return value === 'windows' || value === 'linux' || value === 'unknown';
 }
 
 function isThemeSetting(value: unknown): value is ThemeSetting {
@@ -119,14 +119,13 @@ interface NumericSettingRange {
 export const ZOOM_LEVEL_RANGE: NumericSettingRange = { min: 25, max: 500, step: 10, default: 100 };
 
 /**
- * The zoom factor one Ctrl/Cmd+wheel event asks for (#831).
+ * The zoom factor one Ctrl+wheel event asks for (#831).
  *
  * WebKit and Chromium both deliver a trackpad pinch as ctrl+wheel events with
  * `deltaY = -100·ln(scale)`, so `exp(-deltaY / 100)` hands back the fingers'
  * own scale: a pinch zooms as far as the fingers move, not a fixed step per
  * event. The clamp caps one event near 10%, which is what a mouse notch still
- * gets where it reports a large delta (100 on Windows); a slow notch on macOS
- * reports a few pixels and zooms by that much less.
+ * gets where it reports a large delta (100 on Windows).
  */
 export function wheelZoomFactor(deltaY: number): number {
 	return Math.exp(-Math.max(-10, Math.min(10, deltaY)) / 100);

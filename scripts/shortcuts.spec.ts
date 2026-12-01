@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { flushSync } from 'svelte';
-import { beforeAll, describe, onTestFinished, test } from 'vitest';
+import { describe, onTestFinished, test } from 'vitest';
 
 import { handleModalBackdropContextMenu } from '../src/lib/utils/modalContextMenu.js';
 import { type KeyContext, type KeyStroke, type ViewerCommand, viewerCommandFor } from '../src/lib/utils/viewerKeymap.js';
@@ -38,7 +37,6 @@ describe('viewer keymap', () => {
 		key,
 		code,
 		ctrlKey: false,
-		metaKey: false,
 		shiftKey: false,
 		altKey: false,
 		...mods,
@@ -68,11 +66,8 @@ describe('viewer keymap', () => {
 		}
 	});
 
-	test('macOS leaves ⌘Q to the application menu, and the other two do not', () => {
-		// The early return, asked per platform. It is scoped by `osType` rather than
-		// by `platformOf`, which folds Linux into Windows and could not express it.
-		const modQ = chord('q', 'KeyQ', { metaKey: true });
-		assert.equal(viewerCommandFor(modQ, { ...READING, osType: 'macos' }), null);
+	test('Ctrl+Q quits on every platform, and the Windows key is not Ctrl', () => {
+		const modQ = chord('q', 'KeyQ', { ctrlKey: true });
 		assert.equal(viewerCommandFor(modQ, { ...READING, osType: 'windows' }), 'app-exit');
 		assert.equal(viewerCommandFor(modQ, { ...READING, osType: 'linux' }), 'app-exit');
 		// `osType` is `'unknown'` until the Rust command answers. Quit is not the
@@ -80,6 +75,11 @@ describe('viewer keymap', () => {
 		// an unknown platform must still behave like the majority of them rather
 		// than like a fourth case nobody wrote.
 		assert.equal(viewerCommandFor(modQ, { ...READING, osType: 'unknown' }), 'app-exit');
+
+		// Win+Q, Win+S and the rest belong to the shell: the dispatcher reads
+		// `ctrlKey` only, so the Windows key reaches nothing.
+		const winQ = chord('q', 'KeyQ', { metaKey: true });
+		assert.equal(viewerCommandFor(winQ, READING), null);
 	});
 
 	test('the zoom-in chord answers both spellings of “Mod plus”', () => {
@@ -98,9 +98,7 @@ describe('viewer keymap', () => {
 	test('Mod+L is not bound', () => {
 		// Auto-reload is a toggle a user flips rarely, from the menu or the title
 		// bar; it gave up its chord so Ctrl+L stays free.
-		for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
-			assert.equal(viewerCommandFor(chord('l', 'KeyL', modifiers), READING), null);
-		}
+		assert.equal(viewerCommandFor(chord('l', 'KeyL', { ctrlKey: true }), READING), null);
 	});
 
 	test('Mod+Alt+Z reaches Zen mode from the preview', () => {
@@ -109,10 +107,6 @@ describe('viewer keymap', () => {
 		const zen = chord('z', 'KeyZ', { ctrlKey: true, altKey: true });
 		assert.equal(viewerCommandFor(zen, READING), 'toggle-zen-mode');
 		assert.equal(viewerCommandFor(zen, { ...READING}), 'toggle-zen-mode');
-
-		// Option rewrites the key on a Mac; the physical key is what the chord names.
-		const macZen = chord('Ω', 'KeyZ', { metaKey: true, altKey: true });
-		assert.equal(viewerCommandFor(macZen, { ...READING, osType: 'macos' }), 'toggle-zen-mode');
 
 		// Mod+Z is undo and Mod+Shift+Z redo; neither may land here.
 		assert.equal(viewerCommandFor(chord('z', 'KeyZ', { ctrlKey: true }), READING), null);
@@ -136,108 +130,6 @@ describe('viewer keymap', () => {
 	});
 
 });
-
-describe('platform source', async () => {
-	/*
-	 * "What platform is this?" had two answers.
-	 *
-	 * `TitleBar.svelte` sniffed `navigator.userAgent` for "Macintosh"; every other
-	 * consumer — the shortcut panel, the editor toolbar, the tab tooltips, the
-	 * document context menu, Monaco's keybindings — read `settings.osType`, which
-	 * the Rust `get_os_type` command fills in. Nothing compared the two, so nothing
-	 * could notice them disagreeing.
-	 *
-	 * They disagree at exactly one moment, and it is the moment the title bar is
-	 * first painted. `SettingsStore` sets `osType` from an `await invoke(…)` in its
-	 * constructor, so the field holds its initial `'unknown'` for as long as that
-	 * round trip takes — the first test below pins that window open. During it the
-	 * user agent already says "Macintosh" while `settings.osType` still says
-	 * `'unknown'`, which is why the title bar could draw Mac chrome above tab
-	 * tooltips printing the Ctrl chords.
-	 *
-	 * That window is also why the obvious fix is wrong. Repointing the title bar at
-	 * `settings.osType` alone would make a Mac render the `windows` class, the
-	 * Windows minimise/maximise/close buttons and no `native-mac` chrome for those
-	 * frames, and then rearrange itself — a visible regression, traded for an
-	 * invisible one. `platformOf` consults `settings.osType` first and falls back to
-	 * the synchronous browser hint only while it is unresolved, so there is one
-	 * source and no flash. The rest of this file is that claim, in both directions.
-	 */
-
-	const { platformOf } = await import('../src/lib/utils/platform.js');
-
-	function withNavigatorPlatform(value: string, body: () => void) {
-		const original = Object.getOwnPropertyDescriptor(navigator, 'platform');
-		Object.defineProperty(navigator, 'platform', { value, configurable: true });
-		try {
-			body();
-		} finally {
-			if (original) Object.defineProperty(navigator, 'platform', original);
-			else delete (navigator as { platform?: string }).platform;
-		}
-	}
-
-	// ------------------------------------------------- the window really is open
-
-	test('settings.osType is still unknown when a component first renders', async () => {
-		// The premise of everything below, asserted rather than assumed. The store is
-		// constructed and read in the SAME synchronous turn a component's first
-		// render happens in, and `initOSType()` cannot have resolved by then however
-		// fast the backend is — an awaited `invoke` is at minimum a microtask later.
-		(window as any).__TAURI_INTERNALS__ = {
-			invoke: async (command: string) => (command === 'get_os_type' ? 'macos' : null),
-		};
-		const { SettingsStore } = await import('../src/lib/stores/settings.svelte.js');
-
-		const store = new SettingsStore();
-		try {
-			assert.equal(store.osType, 'unknown', 'the field a first render would read');
-
-			// And it does resolve, so the window is a window and not the whole life of
-			// the app: a title bar that read `settings.osType` alone would be correct
-			// from here on and wrong before it. That is the flash.
-			await new Promise((resolve) => setTimeout(resolve, 0));
-			assert.equal(store.osType, 'macos');
-		} finally {
-			store.dispose();
-		}
-	});
-
-	// ------------------------------------------------------ platformOf, per case
-
-	test('a resolved os type is the answer, whatever the browser would have said', () => {
-		// The direction that is red against the old title bar: a Mac whose os type is
-		// known reads as macOS even where the user agent does not say "Macintosh",
-		// and — the case that matters for a bug report — a Windows or Linux machine
-		// reads as `windows` even if something upstream lied to the browser.
-		withNavigatorPlatform('Win32', () => {
-			assert.equal(platformOf('macos'), 'macos');
-		});
-		withNavigatorPlatform('MacIntel', () => {
-			assert.equal(platformOf('windows'), 'windows');
-			assert.equal(platformOf('linux'), 'windows', 'Linux takes the Ctrl chords and the Windows controls');
-		});
-	});
-
-	test('during the startup window the browser hint answers, so the title bar cannot flash', () => {
-		// THE REGRESSION GUARD. Delete the fallback and this is the test that goes
-		// red: `platformOf('unknown')` would answer `'windows'` on a Mac, and the
-		// title bar would paint the Windows window controls before rearranging.
-		withNavigatorPlatform('MacIntel', () => {
-			assert.equal(platformOf('unknown'), 'macos');
-		});
-		withNavigatorPlatform('iPhone', () => {
-			assert.equal(platformOf('unknown'), 'macos');
-		});
-		withNavigatorPlatform('Win32', () => {
-			assert.equal(platformOf('unknown'), 'windows');
-		});
-		withNavigatorPlatform('', () => {
-			assert.equal(platformOf('unknown'), 'windows', 'no hint at all is not a Mac');
-		});
-	});
-});
-
 
 describe('modal backdrop', () => {
 	test('modal backdrop consumes context-menu events outside text fields', () => {

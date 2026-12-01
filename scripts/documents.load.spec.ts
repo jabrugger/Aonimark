@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, test } from 'vitest';
 // answers the settings store, which boots when the modules below are imported.
 (window as any).__TAURI_INTERNALS__ = {
 	metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
-	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'macos' : null),
+	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'windows' : null),
 };
 
 const { tabManager } = await import('../src/lib/stores/tabs.svelte.js');
@@ -436,7 +436,7 @@ describe('reopening a dirty document', () => {
 					reads.push(args.path);
 					return Promise.resolve([disk.get(args.path) ?? '', true, false]);
 				}
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				return Promise.resolve(null);
 			},
 		};

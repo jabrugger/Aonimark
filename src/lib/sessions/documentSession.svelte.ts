@@ -303,7 +303,7 @@ export function createDocumentSession(options: DocumentSessionOptions) {
 	 *
 	 * "The same file" is the filesystem's judgement, not the string's: a Save As
 	 * typed as `/notes/Legacy.md` for a tab opened as `/notes/legacy.md` is the
-	 * source file on macOS and Windows, and letting it through is the exact
+	 * source file on Windows, and letting it through is the exact
 	 * destruction this guard exists to stop. The caller resolves the target once
 	 * — it has just come out of a dialog — and passes its identity here.
 	 * `targetPath !== tab.path` stays as the cheap first test so the common
@@ -404,9 +404,8 @@ export function createDocumentSession(options: DocumentSessionOptions) {
 			// Ask the filesystem what file this path names, ONCE, before any of
 			// the decisions below. Every one of them is really a "same file?"
 			// question — is it already open, does it belong to the tab holding
-			// unsaved edits — and on macOS and Windows the string cannot answer
-			// it: `/notes/A.md` and `/notes/a.md` are one file, and so are the
-			// NFC and NFD spellings of an accented name.
+			// unsaved edits — and on Windows the string cannot answer it:
+			// `/notes/A.md` and `/notes/a.md` are one file.
 			//
 			// This is the only I/O added to the open path, and it is why the
 			// comparisons themselves can stay synchronous: the answer is put on

@@ -1,5 +1,4 @@
 //! The Tauri application itself: the builder chain and the command registry.
-//! The macOS menu bar is built by each window's frontend (`appMenu.ts`).
 
 use crate::window_runtime::{AppState, WatcherState};
 use crate::{asset_protocol, commands, window_runtime};
@@ -26,9 +25,6 @@ pub fn run() {
     let specta = bindings_builder();
     let invoke_handler = specta.invoke_handler();
     tauri::Builder::default()
-        // The frontend installs the menu; Tauri's default would answer ⌘W and
-        // friends natively until it does.
-        .enable_macos_default_menu(false)
         .manage(AppState::new())
         .manage(WatcherState::new())
         // Replaces Tauri's own `asset:` handler so UNC hosts go through
@@ -68,15 +64,7 @@ pub fn run() {
         .on_window_event(window_runtime::handle_window_event)
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_app_handle, _event| {
-            #[cfg(target_os = "macos")]
-            if let tauri::RunEvent::Opened { urls } = _event {
-                for path in opened_file_paths(urls) {
-                    window_runtime::forget_command_line_open(_app_handle, &path);
-                    window_runtime::deliver_opened_path(_app_handle, path);
-                }
-            }
-        });
+        .run(|_app_handle, _event| {});
 }
 
 /// Every command and Rust-emitted event the frontend can reach. Tauri dispatches
@@ -129,7 +117,7 @@ fn bindings_builder() -> tauri_specta::Builder<tauri::Wry> {
 fn setup<R: Runtime>(app: &mut tauri::App<R>) -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
 
-    let mut window_builder = tauri::WebviewWindowBuilder::new(
+    let window_builder = tauri::WebviewWindowBuilder::new(
         app,
         window_runtime::LAUNCH_LABEL,
         tauri::WebviewUrl::App("index.html".into()),
@@ -148,20 +136,9 @@ fn setup<R: Runtime>(app: &mut tauri::App<R>) -> Result<(), Box<dyn std::error::
     // the window is built, and a shadow switched on afterwards turns the
     // Windows resize frame into lost client area on every launch (#1077).
     .resizable(true)
-    .center();
-
-    #[cfg(target_os = "macos")]
-    {
-        window_builder = window_builder
-            .decorations(true)
-            .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true);
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    {
-        window_builder = window_builder.decorations(false);
-    }
+    .center()
+    // The frontend draws its own title bar and window controls.
+    .decorations(false);
 
     let window = window_builder.build()?;
 
@@ -211,32 +188,6 @@ fn setup<R: Runtime>(app: &mut tauri::App<R>) -> Result<(), Box<dyn std::error::
     }
 
     Ok(())
-}
-
-/// The file paths in a macOS open-document event, every one of them.
-#[cfg(target_os = "macos")]
-fn opened_file_paths(urls: Vec<tauri::Url>) -> Vec<String> {
-    urls.into_iter()
-        .filter_map(|url| url.to_file_path().ok())
-        .map(|path| path.to_string_lossy().to_string())
-        .collect()
-}
-
-#[cfg(all(test, target_os = "macos"))]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn an_open_document_event_yields_every_file_path() {
-        let urls = [
-            "file:///n/a.md",
-            "file:///n/b.md",
-            "https://example.com/c.md",
-        ]
-        .map(|url| tauri::Url::parse(url).unwrap())
-        .to_vec();
-        assert_eq!(opened_file_paths(urls), vec!["/n/a.md", "/n/b.md"]);
-    }
 }
 
 #[cfg(test)]

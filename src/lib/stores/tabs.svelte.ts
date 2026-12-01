@@ -253,7 +253,7 @@ class TabManager {
 	 *
 	 * The claim is made again here, now with the key. Those routes claim the
 	 * path literally, so `C:/n/b.md` arriving beside a tab on `C:\n\b.md` (or
-	 * `readme.md` beside `Readme.md` on macOS, or a symlink beside its target)
+	 * `readme.md` beside `Readme.md`, or a symlink beside its target)
 	 * passes as a different file, and two tabs would keep two auto-save timers
 	 * on one file. Every one of them learns its identity through this method, so
 	 * this is the one place that can settle it for all of them.

@@ -345,7 +345,7 @@
 	}
 
 	function onrootkeydown(e: KeyboardEvent) {
-		const mod = e.ctrlKey || e.metaKey;
+		const mod = e.ctrlKey;
 		if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f') {
 			e.preventDefault();
 			openFind(false);

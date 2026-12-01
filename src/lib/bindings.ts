@@ -54,7 +54,7 @@ export const commands = {
 	/**
 	 *  Async because `reveal` blocks its caller until the file manager answers:
 	 *  on Windows it spawns a COM worker for `SHOpenFolderAndSelectItems` and
-	 *  joins it, on macOS it waits for `open -R`. Selecting a file on a network
+	 *  joins it. Selecting a file on a network
 	 *  volume makes that wait the share's, and on the main thread it would stall
 	 *  every window until it returns.
 	 */
@@ -88,7 +88,7 @@ export const commands = {
 	 *  request to activate: it is each platform's override for the focus-stealing
 	 *  prevention the OS applies on the user's behalf — `SetForegroundWindow` on
 	 *  Windows, with a *synthesized Alt keypress* as the fallback when the OS
-	 *  refuses, `activateIgnoringOtherApps:` on macOS, `present_with_time` passed
+	 *  refuses, `present_with_time` passed
 	 *  `GDK_CURRENT_TIME` on Linux. Shown without it, the window appears behind
 	 *  whatever the user moved on to and waits there (#702).
 	 * 
@@ -134,9 +134,8 @@ export const commands = {
 	 *  setting the variable by hand cannot make a package-managed install claim it
 	 *  is updatable.
 	 * 
-	 *  Windows and macOS are unaffected. Windows' updater runs the downloaded NSIS
-	 *  installer rather than overwriting anything in place, and macOS is the one
-	 *  platform where `bundle_type()` answers without the patch.
+	 *  Windows is unaffected: its updater runs the downloaded NSIS installer rather
+	 *  than overwriting anything in place.
 	 */
 	selfUpdateSupported: () => __TAURI_INVOKE<boolean>("self_update_supported"),
 	/**

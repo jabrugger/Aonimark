@@ -4,9 +4,8 @@ import { describe, test } from 'node:test';
 
 import ts from 'typescript';
 
-import { buildMenuModel, type MenuNode, type MenuState } from '../src/lib/utils/appMenu.js';
 import { getSupportedLanguages, type LanguageCode, t, type Translation } from '../src/lib/utils/i18n.js';
-import { formatChord, modifierFor, type ShortcutEntry, shortcutLabel, SHORTCUTS } from '../src/lib/utils/shortcuts.js';
+import { formatChord, type ShortcutEntry, shortcutLabel, SHORTCUTS } from '../src/lib/utils/shortcuts.js';
 import type { ViewerCommand } from '../src/lib/utils/viewerKeymap.js';
 import { translations } from './allTranslations.js';
 import { type Chord, documentKeymap, PLATFORMS, toMonacoLabel, viewerCommandCalls } from './keymapHarness.js';
@@ -53,7 +52,7 @@ describe('shortcut registry', () => {
 			const owners = new Map<string, string[]>();
 			for (const entry of SHORTCUTS) {
 				for (const chord of entry.chords) {
-					const key = toMonacoLabel(chord, platform.mac);
+					const key = toMonacoLabel(chord);
 					owners.set(key, [...(owners.get(key) ?? []), entry.id]);
 				}
 			}
@@ -69,7 +68,6 @@ describe('shortcut registry', () => {
 			const keymap = documentKeymap(platform.osType);
 			for (const entry of SHORTCUTS) {
 				if (!entry.documentCommands) continue;
-				if (entry.documentExempt?.includes(platform.osType)) continue;
 				for (const [index, chord] of entry.chords.entries()) {
 					// One command for the whole row, or one per chord in `chords` order.
 					// `assert.equal` rather than the old prefix match: the registry names a
@@ -78,10 +76,10 @@ describe('shortcut registry', () => {
 					const command: ViewerCommand | undefined =
 						entry.documentCommands[entry.documentCommands.length === 1 ? 0 : index];
 					assert.ok(command, `${entry.id} lists ${entry.documentCommands.length} commands for ${entry.chords.length} chords`);
-					const want = toMonacoLabel(chord, platform.mac);
+					const want = toMonacoLabel(chord);
 					assert.ok(
 						keymap.has(want),
-						`${platform.name}: the panel would show ${formatChord(chord, platform.mac ? 'Cmd' : 'Ctrl')} for ${entry.id}, but that chord does nothing outside the editor`,
+						`${platform.name}: the panel would show ${formatChord(chord)} for ${entry.id}, but that chord does nothing outside the editor`,
 					);
 					assert.equal(
 						keymap.get(want),
@@ -92,65 +90,7 @@ describe('shortcut registry', () => {
 				}
 			}
 		}
-		assert.ok(checked >= 38, `only ${checked} document chords were checked`);
-	});
-
-	/** Every macOS menu item that carries an accelerator, in every state that changes which. */
-	function menuAccelerators(): Array<{ text: string; accelerator: string; action: MenuNode & { kind: 'item' | 'check' } }> {
-		const flatten = (nodes: readonly MenuNode[]): MenuNode[] =>
-			nodes.flatMap((node) => (node.kind === 'submenu' ? flatten(node.items) : [node]));
-		return flatten(buildMenuModel({ language: 'en', liveMode: true})).flatMap((node) =>
-			(node.kind === 'item' || node.kind === 'check') && node.accelerator
-				? [{ text: node.text, accelerator: node.accelerator, action: node }]
-				: [],
-		);
-	}
-
-	/** A menu accelerator as a registry chord (`CmdOrCtrl` is `Mod`). */
-	function chordOfAccelerator(accelerator: string): string {
-		return accelerator.replace(/^CmdOrCtrl\b/, 'Mod');
-	}
-
-	test('every macOS menu accelerator is a chord the registry advertises for the command the item runs', () => {
-		const items = menuAccelerators();
-		assert.ok(items.length > 10, `${items.length} menu accelerators`);
-		const seen = new Set<string>();
-		for (const { text, accelerator, action: { action } } of items) {
-			assert.ok(!seen.has(accelerator), `${accelerator} is on two menu items`);
-			seen.add(accelerator);
-			const chord = chordOfAccelerator(accelerator);
-			const row = SHORTCUTS.find((entry) => entry.chords.includes(chord));
-			assert.ok(row, `${text} claims ${accelerator}, which no registry row advertises`);
-			const runs =
-				'viewer' in action ? row.documentCommands?.includes(action.viewer)
-				: 'editor' in action ? row.id === action.editor
-				: 'app' in action ? row.id === action.app
-				: false;
-			assert.ok(runs, `${text} claims ${accelerator}, but the registry says that chord is ${row.id}`);
-		}
-	});
-
-	test('a chord the macOS document handler leaves alone is one the menu answers', () => {
-		// Quit is the registry's one macOS exemption: the page lets ⌘Q through.
-		const claimed = new Set(menuAccelerators().map((item) => chordOfAccelerator(item.accelerator)));
-		const exempt = SHORTCUTS.filter((entry) => entry.documentExempt?.includes('macos'));
-		assert.ok(exempt.length > 0);
-		for (const entry of exempt) assert.ok(claimed.has(entry.chords[0]), `${entry.id} is answered by nothing on macOS`);
-	});
-
-	test('the page answers a menu accelerator with the menu item\'s own command, or not at all', () => {
-		// WKWebView offers a key equivalent to the page first and the page prevents
-		// every chord it answers, so the menu never ALSO runs. What could still go
-		// wrong is the page answering the menu's chord with a different command.
-		const keymap = documentKeymap('macos');
-		let answered = 0;
-		for (const { text, accelerator, action: { action } } of menuAccelerators()) {
-			const command = keymap.get(toMonacoLabel(chordOfAccelerator(accelerator), true));
-			if (command === undefined) continue;
-			answered++;
-			assert.ok('viewer' in action && action.viewer === command, `${accelerator}: the page runs ${command}, the menu's ${text} something else`);
-		}
-		assert.ok(answered > 8, `the page answered ${answered} menu accelerators`);
+		assert.ok(checked >= 26, `only ${checked} document chords were checked`);
 	});
 
 	test('each zoom chord reaches its own zoom operation, not just the zoom code', () => {
@@ -178,7 +118,7 @@ describe('shortcut registry', () => {
 			const seen = new Map<ViewerCommand, string>();
 			for (const [id, command] of expected) {
 				const entry = SHORTCUTS.find((e) => e.id === id)!;
-				const answered = keymap.get(toMonacoLabel(entry.chords[0], platform.mac));
+				const answered = keymap.get(toMonacoLabel(entry.chords[0]));
 				assert.equal(answered, command, `${id} must mean ${command} on ${platform.name}, not ${answered}`);
 				assert.equal(seen.get(command), undefined, `${platform.name}: ${id} and ${seen.get(command)} both mean ${command}`);
 				seen.set(command, id);
@@ -194,7 +134,7 @@ describe('shortcut registry', () => {
 		// now true rather than merely present.
 		for (const platform of PLATFORMS) {
 			const keymap = documentKeymap(platform.osType);
-			const shiftS = platform.mac ? 'Shift+Meta+S' : 'Ctrl+Shift+S';
+			const shiftS = 'Ctrl+Shift+S';
 			assert.equal(
 				keymap.get(shiftS),
 				'save-as',
@@ -205,9 +145,8 @@ describe('shortcut registry', () => {
 
 	test('a close chord wearing an extra modifier destroys nothing', () => {
 		// `Mod+W` and `Mod+Q` tested the platform modifier and the key and nothing
-		// else, so the whole Shift/Alt cross product reached them. `Shift+Cmd+W`,
-		// `Alt+Cmd+W` and `Shift+Cmd+Q` — the last of which is the macOS Log Out
-		// gesture — each threw the document away, while the neighbours in the same
+		// else, so the whole Shift/Alt cross product reached them. `Ctrl+Shift+W`,
+		// `Ctrl+Alt+W` and `Ctrl+Shift+Q` each threw the document away, while the neighbours in the same
 		// handler (`file-new`, `file-open`, `app-find`) had spelled every modifier
 		// out from the start.
 		//
@@ -244,27 +183,16 @@ describe('shortcut registry', () => {
 		// close-tab.md`, added by the same commit that added the branch (4670743,
 		// "add Ctrl+F4 shortcut to close active tab on Windows"), lists under "Out of
 		// scope": "macOS / Linux (dort ist Ctrl+F4 kein Standard)". The handler bound
-		// it on all three anyway. The doc was later swept away with the rest of
+		// it everywhere anyway. The doc was later swept away with the rest of
 		// docs/ (d69c181), which is how the intent stopped being checkable — so it is
 		// restated here, where it now fails if it is exceeded again.
 		//
 		// The convention argument agrees and is why the doc says what it says:
 		// Ctrl+F4 closes a document window on Windows, an MDI-era convention still
-		// live in Office and the IDEs. macOS has none — Cmd+F4 means nothing, and
-		// with "Use F1, F2, etc. as standard function keys" off, which is the
-		// default, F4 runs a system function and the app never receives the event.
-		//
-		// What this is NOT is a rule about odd-looking chords. `Cmd+Shift+=` stays on
-		// every platform though it looks similarly strange: it is not a platform
-		// convention at all, it is how "Cmd plus" is typed — `+` is the shifted `=`
-		// on every layout — so Mac users press it as much as anyone. The question is
-		// "does anyone on this platform actually press this?", not "does it carry a
-		// Shift?".
+		// live in Office and the IDEs. Linux desktops have no such convention.
 		for (const platform of PLATFORMS) {
 			const keymap = documentKeymap(platform.osType);
-			// Both spellings on every platform: `cmdOrCtrl` is `ctrlKey || metaKey`
-			// everywhere, so a Mac or a Linux box answering EITHER one is the defect.
-			for (const spelling of documentSpellings('Mod+F4', platform.mac)) {
+			for (const spelling of documentSpellings('Mod+F4')) {
 				const command = keymap.get(spelling);
 				if (platform.osType === 'windows') {
 					assert.equal(
@@ -303,78 +231,16 @@ describe('shortcut registry', () => {
 	 */
 	const PARTIALLY_TRANSLATED: Record<string, number> = {};
 
-	/**
-	 * What each modifier the registry writes is CALLED on each platform.
-	 *
-	 * `Mod` was the only one `formatChord` ever substituted, and its docblock said
-	 * everything else "is already the literal the key carries". That was false for
-	 * `Alt`: Apple keyboards print `⌥ option`, the word "Alt" appears on no modern
-	 * Mac keyboard, and so the panel told Mac users to press a key their hardware
-	 * does not have — `Alt+Left`/`Alt+Right`, the two navigation rows.
-	 *
-	 * The two columns are what stops a repeat. A modifier is listed here with BOTH
-	 * of its names, so a row added later that reaches for a key macOS names
-	 * differently has to say so here, and the test below then requires the panel to
-	 * actually render that difference. A modifier absent from this table fails
-	 * outright rather than defaulting to "same word everywhere", which is the
-	 * assumption that produced the defect.
-	 */
-	const MODIFIER_NAMES: Record<string, { macos: string; windows: string }> = {
-		Mod: { macos: 'Cmd', windows: 'Ctrl' },
-		// Ctrl and Shift really are spelled the same on both: a Mac keyboard prints
-		// `control` and `shift`. These two rows are the claim the docblock got right.
-		Ctrl: { macos: 'Ctrl', windows: 'Ctrl' },
-		Shift: { macos: 'Shift', windows: 'Shift' },
-		Alt: { macos: 'Opt', windows: 'Alt' },
-	};
-
-	/**
-	 * The modifiers of a chord: every `+`-separated part except the last, which is
-	 * the key. Handles a chord SEQUENCE (`Mod+K T`) the way the rest of this file
-	 * does, one chord at a time.
-	 */
-	function modifiersOf(chord: string): string[] {
-		return chord.split(' ').flatMap((single) => single.split('+').slice(0, -1));
-	}
-
-	test('every modifier the panel prints is what that platform calls the key', () => {
-		// Enumerated from SHORTCUTS rather than hand-listed, so a row added later with
-		// a modifier nobody has classified fails here instead of silently rendering
-		// its raw registry spelling to a user.
-		const used = new Set(SHORTCUTS.flatMap((entry: ShortcutEntry) => entry.chords.flatMap(modifiersOf)));
-		assert.ok(used.size > 2, `the registry uses ${used.size} distinct modifiers`);
-
-		assert.deepEqual(
-			[...used].filter((token) => !(token in MODIFIER_NAMES)),
-			[],
-			'nothing says what these keys are called on each platform — add them to MODIFIER_NAMES, ' +
-				'with the macOS name spelled the way the key is actually printed on a Mac keyboard',
-		);
-
-		for (const entry of SHORTCUTS) {
+	test('the panel prints Mod as Ctrl and every other part of a chord as written', () => {
+		// Enumerated from SHORTCUTS, so a row added later is covered without a list.
+		for (const entry of SHORTCUTS as readonly ShortcutEntry[]) {
 			for (const chord of entry.chords) {
-				const raw = modifiersOf(chord);
-				const rendered = {
-					macos: modifiersOf(formatChord(chord, modifierFor('macos'))),
-					windows: modifiersOf(formatChord(chord, modifierFor('windows'))),
-				};
-				for (const platform of ['macos', 'windows'] as const) {
-					assert.equal(
-						rendered[platform].length,
-						raw.length,
-						`${entry.id}: rendering "${chord}" for ${platform} changed the shape of the chord`,
-					);
-					raw.forEach((token, i) => {
-						assert.equal(
-							rendered[platform][i],
-							MODIFIER_NAMES[token][platform],
-							`${entry.id}: the panel shows "${formatChord(chord, modifierFor(platform))}" on ${platform}, ` +
-								`but ${platform} calls that key "${MODIFIER_NAMES[token][platform]}", not "${rendered[platform][i]}"`,
-						);
-					});
-				}
+				assert.equal(formatChord(chord), chord.replace(/\bMod\b/g, 'Ctrl'), entry.id);
+				assert.doesNotMatch(formatChord(chord), /\bMod\b/, `${entry.id}: "${chord}" still reads Mod`);
 			}
 		}
+		assert.equal(shortcutLabel('file-new'), 'Ctrl+N');
+		assert.equal(shortcutLabel('app-settings'), 'Ctrl+,');
 	});
 
 	// ------------------------------------------- reality -> registry (completeness)
@@ -416,17 +282,12 @@ describe('shortcut registry', () => {
 	});
 
 	/**
-	 * Every harness label one registry chord is answered by.
-	 *
-	 * `cmdOrCtrl` in the document handler is `e.ctrlKey || e.metaKey` on EVERY
-	 * platform, so a `Mod` chord answers both spellings everywhere — a Windows
-	 * user's Ctrl fingers keep working on a Mac and the reverse. That is one
-	 * decision about the modifier, not one decision per chord, so it is applied
-	 * here rather than repeated as thirty exemptions below.
+	 * Every harness label one registry chord is answered by: `Mod` is Ctrl, and
+	 * the Windows key (Meta) reaches nothing — the harness fires it, so a branch
+	 * that answered it would show up below as an unaccounted chord.
 	 */
-	function documentSpellings(chord: string, mac: boolean): Chord[] {
-		if (!chord.includes('Mod')) return [toMonacoLabel(chord, mac)];
-		return [toMonacoLabel(chord, false), toMonacoLabel(chord, true)];
+	function documentSpellings(chord: string): Chord[] {
+		return [toMonacoLabel(chord)];
 	}
 
 	/**
@@ -446,9 +307,9 @@ describe('shortcut registry', () => {
 	const DOCUMENT_CHORDS_NOT_ADVERTISED: Record<string, string> = {
 		'Mod+F4':
 			'The Windows document-close convention, kept there as a second way to reach file-close and gated off ' +
-			'macOS and Linux, which requirement 157 put out of scope from the start (see the per-platform test ' +
+			'Linux, which requirement 157 put out of scope from the start (see the per-platform test ' +
 			'above). Not shown because the panel already prints Mod+W for that command and a second row would read ' +
-			'as a second command — and a row true on one platform of three would have to say so.',
+			'as a second command — and a row true on one platform of two would have to say so.',
 	};
 
 	test('every chord the document handler answers is advertised, or consciously not', () => {
@@ -456,14 +317,14 @@ describe('shortcut registry', () => {
 			const advertised = new Set(
 				SHORTCUTS.filter((entry) => entry.documentCommands)
 					.flatMap((entry) => entry.chords)
-					.flatMap((chord) => documentSpellings(chord, platform.mac)),
+					.flatMap((chord) => documentSpellings(chord)),
 			);
 			for (const chord of Object.keys(DOCUMENT_CHORDS_NOT_ADVERTISED)) {
-				for (const spelling of documentSpellings(chord, platform.mac)) advertised.add(spelling);
+				for (const spelling of documentSpellings(chord)) advertised.add(spelling);
 			}
 
 			const answered = [...documentKeymap(platform.osType).keys()];
-			assert.ok(answered.length > 15, `${platform.name}: the handler answered ${answered.length} chords`);
+			assert.ok(answered.length >= 12, `${platform.name}: the handler answered ${answered.length} chords`);
 
 			assert.deepEqual(
 				answered.filter((chord) => !advertised.has(chord)).sort(),
@@ -478,8 +339,7 @@ describe('shortcut registry', () => {
 		const live = new Set(PLATFORMS.flatMap((platform) => [...documentKeymap(platform.osType).keys()]));
 		for (const chord of Object.keys(DOCUMENT_CHORDS_NOT_ADVERTISED)) {
 			assert.ok(
-				documentSpellings(chord, false).some((spelling) => live.has(spelling)) ||
-					documentSpellings(chord, true).some((spelling) => live.has(spelling)),
+				documentSpellings(chord).some((spelling) => live.has(spelling)),
 				`${chord} is no longer answered — drop it from DOCUMENT_CHORDS_NOT_ADVERTISED`,
 			);
 		}
@@ -487,95 +347,16 @@ describe('shortcut registry', () => {
 });
 
 describe('formatting shortcuts keymap', () => {
-	test('Ctrl/Cmd+N is new file on every platform, and Ctrl/Cmd+T is nothing', () => {
+	test('Ctrl+N is new file on every platform, and Ctrl+T is nothing', () => {
 		// #392 gave Ctrl+T one meaning across the editor and the document handler.
 		// With one document per window there is no tab for it to open, so the
 		// tab-era alias is gone and New is the conventional Ctrl+N alone.
 		for (const platform of PLATFORMS) {
 			const keymap = documentKeymap(platform.osType);
-			const [n, t] = platform.mac ? ['Meta+N', 'Meta+T'] : ['Ctrl+N', 'Ctrl+T'];
+			const [n, t] = ['Ctrl+N', 'Ctrl+T'];
 			assert.equal(keymap.get(n), 'new-file', `${n} on ${platform.name} opens a new file`);
 			assert.equal(keymap.get(t), undefined, `${t} on ${platform.name} does nothing`);
 		}
-	});
-
-	test('the macOS menu gives Cmd+N no meaning but New File, and Cmd+T none', () => {
-		// The third code path in #392: a menu item on Cmd+T would be a meaning
-		// above both layers above, and neither of them could see it.
-		const flatten = (nodes: readonly MenuNode[]): MenuNode[] =>
-			nodes.flatMap((node) => (node.kind === 'submenu' ? flatten(node.items) : [node]));
-		const claims = flatten(buildMenuModel({ language: 'en', liveMode: true})).flatMap(
-			(node) =>
-				(node.kind === 'item' || node.kind === 'check') && /^CmdOrCtrl\+[TN]$/.test(node.accelerator ?? '')
-					? [[node.accelerator, node.action]]
-					: [],
-		);
-		assert.deepEqual(claims, [['CmdOrCtrl+N', { viewer: 'new-file' }]]);
-	});
-});
-
-describe('macOS app menu', () => {
-	// The macOS menu bar as each window builds it. This replaced #281's minimal
-	// native menu (App, Edit, Window) when the maintainer chose a full one.
-
-	void translations; // every locale loaded, so `t` answers in each language
-
-	const base: MenuState = {
-		language: 'en',
-		liveMode: true,
-		
-		
-		
-		
-	};
-
-	function flatten(nodes: readonly MenuNode[]): MenuNode[] {
-		return nodes.flatMap((node) => (node.kind === 'submenu' ? [node, ...flatten(node.items)] : [node]));
-	}
-
-	function find(nodes: readonly MenuNode[], text: string): MenuNode {
-		const node = flatten(nodes).find((candidate) => 'text' in candidate && candidate.text === text);
-		assert.ok(node, `no menu item reads ${text}`);
-		return node;
-	}
-
-	test('every label is a translation, in English and in Chinese', () => {
-		for (const language of ['en', 'zh-CN', 'zh-TW'] as const) {
-			for (const node of flatten(buildMenuModel({ ...base, language }))) {
-				if (!('text' in node)) continue;
-				// A predefined item without text shows AppKit's English default.
-				assert.ok(node.text, `${language}: a ${node.kind} item has no text`);
-				assert.doesNotMatch(node.text, /^[a-z]+\.[A-Za-z0-9.]+$/, `${language}: ${node.text} is an untranslated key`);
-			}
-		}
-		const zh = buildMenuModel({ ...base, language: 'zh-CN' });
-		assert.deepEqual(
-			zh.map((node) => (node as { text: string }).text),
-			['Aonimark', '文件', '编辑', '视图', '窗口'],
-		);
-		find(zh, '退出 Aonimark');
-		find(zh, '切换全屏');
-		find(buildMenuModel({ ...base, language: 'zh-TW' }), '切換全螢幕');
-	});
-
-	function check(state: MenuState, text: string) {
-		const node = find(buildMenuModel(state), text);
-		assert.ok(node.kind === 'check', `${text} is not a check item`);
-		return node;
-	}
-
-	test('Edit keeps the system text commands that WKWebView fields rely on (#526)', () => {
-		const edit = buildMenuModel(base)[2];
-		assert.ok(edit.kind === 'submenu');
-		const predefined = edit.items.flatMap((node) => (node.kind === 'predefined' ? [node.item] : []));
-		assert.deepEqual(predefined, ['Undo', 'Redo', 'Cut', 'Copy', 'Paste', 'SelectAll']);
-	});
-
-	test('Quit runs the app exit path, so hot exit still sees it (#962)', () => {
-		const quit = find(buildMenuModel(base), 'Quit Aonimark');
-		assert.ok(quit.kind === 'item');
-		assert.deepEqual(quit.action, { viewer: 'app-exit' });
-		assert.equal(quit.accelerator, 'CmdOrCtrl+Q');
 	});
 });
 
@@ -601,9 +382,9 @@ describe('macOS app menu', () => {
  * means.
  */
 describe('open shortcut in preview', () => {
-	test('Ctrl/Cmd+O opens the file dialog while reading, on every platform', () => {
+	test('Ctrl+O opens the file dialog while reading, on every platform', () => {
 		for (const platform of PLATFORMS) {
-			const chord = platform.mac ? 'Meta+O' : 'Ctrl+O';
+			const chord = 'Ctrl+O';
 			assert.equal(
 				documentKeymap(platform.osType).get(chord),
 				'open-file',

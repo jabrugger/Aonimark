@@ -160,7 +160,7 @@ const CONVENTIONS = {
 		ignores: ['src/lib/stores/settings.svelte.ts'],
 		ban: {
 			"AssignmentExpression[left.object.name='settings'][left.property.name='osType']":
-				'settings.osType is filled in by the store from get_os_type; ask platformOf() instead of writing it.',
+				'settings.osType is filled in by the store from get_os_type; read it instead of writing it.',
 		},
 	},
 
@@ -183,17 +183,16 @@ const CONVENTIONS = {
 		},
 	},
 	'one-platform-probe': {
-		ignores: ['src/lib/utils/platform.ts'],
 		ban: {
 			"MemberExpression[object.name='navigator'][property.name=/^(userAgent|platform)$/]":
-				'platformOf (utils/platform.ts) is the one platform answer; a second probe disagreed with settings.osType at startup.',
+				'settings.osType (from get_os_type) is the one platform answer; a second probe disagreed with it at startup.',
 		},
 	},
 	'one-modifier-decision': {
-		ignores: ['src/lib/utils/shortcuts.ts', 'src/lib/utils/platform.ts'],
+		ignores: ['src/lib/utils/shortcuts.ts'],
 		ban: {
-			"ConditionalExpression[test.operator='==='][test.right.value='macos'], ConditionalExpression[consequent.value='Cmd'][alternate.value='Ctrl']":
-				'Use modifierFor() / platformOf(): a hand-written Cmd-or-Ctrl copy cannot pick up what the helper learns.',
+			"ConditionalExpression[consequent.value='Cmd'][alternate.value='Ctrl']":
+				'Use shortcutLabel() / formatChord(): Mod renders as Ctrl on every platform, and a hand-written Cmd copy cannot pick up what the helper decides.',
 		},
 	},
 	'translations-are-one-literal': {
@@ -271,7 +270,7 @@ const CONVENTIONS = {
 			]
 				.map((type) => `${type}[${type === 'TemplateElement' ? 'value.raw' : 'value'}=/\\b(Ctrl|Cmd|Command|Meta|Super)\\+((Shift|Alt|Option|Ctrl|Cmd)\\+)*[A-Za-z0-9\\\\\\[\\]\`.=-]/]`)
 				.join(', ')]:
-				'A keyboard chord written by hand; it belongs in src/lib/utils/shortcuts.ts, read back with shortcutLabel(id, modifierFor(settings.osType)) so macOS reads Cmd.',
+				'A keyboard chord written by hand; it belongs in src/lib/utils/shortcuts.ts, read back with shortcutLabel(id) so Mod renders as Ctrl.',
 		},
 	},
 

@@ -153,7 +153,7 @@ fn is_cold_start_show(label: &str, shown: &AtomicBool) -> bool {
 /// request to activate: it is each platform's override for the focus-stealing
 /// prevention the OS applies on the user's behalf — `SetForegroundWindow` on
 /// Windows, with a *synthesized Alt keypress* as the fallback when the OS
-/// refuses, `activateIgnoringOtherApps:` on macOS, `present_with_time` passed
+/// refuses, `present_with_time` passed
 /// `GDK_CURRENT_TIME` on Linux. Shown without it, the window appears behind
 /// whatever the user moved on to and waits there (#702).
 ///
@@ -444,8 +444,8 @@ pub async fn clear_unsaved_recovery(app: AppHandle, labels: Vec<String>) -> Resu
 /// behaves as it did before this file existed. That is worth separating from
 /// `atomic_write`, which runs on the user's documents and must survive the
 /// stronger event, because this one runs once per document on every launch:
-/// measured on macOS/APFS with a 122-byte payload, `atomic_write`'s two fsyncs
-/// cost ~8 ms per call against ~0.2 ms for temp-file-plus-rename.
+/// measured with a 122-byte payload, `atomic_write`'s two fsyncs cost ~8 ms
+/// per call against ~0.2 ms for temp-file-plus-rename.
 fn write_restore_progress(path: &Path, json: &str) -> std::io::Result<()> {
     // Two Aonimark processes (Windows, Linux), or two windows of one, would
     // otherwise share a temp name and the loser would delete the winner's file
@@ -548,10 +548,8 @@ pub fn deliver_opened_path<R: Runtime>(app: &AppHandle<R>, path: String) {
 /// directory the command was run from.
 ///
 /// argv is the one path source nobody vetted. Every other way a path enters is
-/// narrower: the file picker returns a file that exists, and macOS's
-/// `RunEvent::Opened` carries a URL Launch Services already resolved to a real
-/// file it decided Aonimark handles. Here the shell hands over whatever was
-/// typed, and what comes back goes straight to the frontend's `loadMarkdown`,
+/// narrower: the file picker returns a file that exists. Here the shell hands
+/// over whatever was typed, and what comes back goes straight to the frontend's `loadMarkdown`,
 /// so it has to be a path a document could plausibly live at.
 ///
 /// Relative arguments are resolved rather than left for the eventual read to
@@ -625,14 +623,6 @@ pub async fn take_command_line_open(
     Ok(Some(CommandLineOpen { missing }))
 }
 
-/// Forgets what a command line asked for `path`: the OS opened it some other
-/// way (a Finder open on macOS), so the request is not this open's.
-// Only macOS has open-document events; the other platforms open files by argv.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
-pub fn forget_command_line_open<R: Runtime>(app: &AppHandle<R>, path: &str) {
-    lock_recover(&app.state::<AppState>().command_line_files).remove(path);
-}
-
 /// True only when the filesystem says nothing is there. A path it cannot
 /// read for another reason (permissions, a sharing violation) is not missing.
 fn names_no_file(path: &Path) -> bool {
@@ -693,8 +683,7 @@ fn watch_root(target: &Path) -> PathBuf {
 ///
 /// Compares file names, not whole paths: the watch covers exactly one
 /// directory, so the name is already unambiguous within it, and the platforms
-/// do not agree on how to spell the directory back to us (macOS reports
-/// `/private/var/...` for a path opened as `/var/...`). A rename that brings a
+/// do not agree on how to spell the directory back to us. A rename that brings a
 /// different file to this name is reported too, which is right — the file at
 /// this path changed.
 ///

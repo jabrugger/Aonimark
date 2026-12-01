@@ -4,7 +4,7 @@ import { flushSync } from 'svelte';
 import { afterAll, beforeEach, describe, onTestFinished, test } from 'vitest';
 
 describe('settings persistence', async () => {
-	(window as any).__TAURI_INTERNALS__ = { invoke: async () => 'macos' };
+	(window as any).__TAURI_INTERNALS__ = { invoke: async () => 'windows' };
 
 	/** jsdom does not fire `storage` for writes made by this same document. */
 	function dispatchStorage(key: string | null, newValue: string | null) {
@@ -144,7 +144,7 @@ describe('settings persistence', async () => {
 	test('the OS type comes from the backend', async () => {
 		const store = createStore();
 		await store.initOSType();
-		assert.equal(store.osType, 'macos');
+		assert.equal(store.osType, 'windows');
 	});
 
 	test('themes and languages resolve from loose input', () => {

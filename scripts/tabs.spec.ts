@@ -8,7 +8,7 @@ import { flushSync } from 'svelte';
 // describe installs its own backend in `beforeAll`.
 (window as any).__TAURI_INTERNALS__ = {
 	metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
-	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'macos' : null),
+	invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'windows' : null),
 };
 
 const { tabManager } = await import('../src/lib/stores/tabs.svelte.js');
@@ -34,7 +34,7 @@ describe('one tab per file', () => {
 		// in the app. Only the things jsdom genuinely does not have are stubbed.
 		(window as any).__TAURI_INTERNALS__ = {
 			metadata: { currentWindow: { label: 'main' }, currentWebview: { windowLabel: 'main', label: 'main' } },
-			invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'macos' : null),
+			invoke: (cmd: string) => Promise.resolve(cmd === 'get_os_type' ? 'windows' : null),
 		};
 	});
 
@@ -139,7 +139,7 @@ describe('path identity on a case-folding volume', () => {
 				// wrapper over this command, so stubbing it here needs no module
 				// patching and exercises the real wrapper.
 				if (cmd === 'plugin:dialog|save') return Promise.resolve(nextSaveTarget);
-				if (cmd === 'get_os_type') return Promise.resolve('macos');
+				if (cmd === 'get_os_type') return Promise.resolve('windows');
 				return Promise.resolve(null);
 			},
 		};
@@ -152,10 +152,8 @@ describe('path identity on a case-folding volume', () => {
 		localStorage.clear();
 	});
 
-	// On macOS and Windows the filesystem folds case: `/notes/A.md` and
-	// `/notes/a.md` are ONE file. (APFS folds Unicode normalization too, so the
-	// NFC and NFD spellings of `café.md` are one file as well — which no amount of
-	// case folding in the frontend could ever reach.) Markpad compared paths with
+	// On Windows the filesystem folds case: `/notes/A.md` and
+	// `/notes/a.md` are ONE file. Markpad compared paths with
 	// exact string equality in three places, and each of them broke differently
 	// when the same file arrived under two spellings:
 	//

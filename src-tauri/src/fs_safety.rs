@@ -84,9 +84,8 @@ pub(crate) fn atomic_write(target: &Path, bytes: &[u8]) -> std::io::Result<()> {
     // harmless retry: the loser used to delete `temp_path` on its way out,
     // which is the *winner's* file, and the winner then failed its rename with
     // ENOENT. So uniqueness comes from a per-process counter rather than the
-    // clock — macOS timer granularity is coarser than a nanosecond, and two
-    // threads calling `SystemTime::now` back to back routinely read the same
-    // value. `create_new` still arbitrates across processes (a stale temp left
+    // clock — its granularity does not separate two threads calling
+    // `SystemTime::now` back to back, which routinely read the same value. `create_new` still arbitrates across processes (a stale temp left
     // by a dead process whose pid we inherited), hence the bounded retry.
     let (mut file, temp_path) = {
         let pid = std::process::id();
@@ -189,16 +188,15 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
 /// Aonimark compares paths to answer one question in three places — "is this
 /// the same file?" — and exact string equality gets it wrong three ways:
 ///
-/// - **case**: `/notes/A.md` and `/notes/a.md` are one file on APFS and NTFS.
-/// - **Unicode normalization**: `café.md` spelled NFC and NFD are one file on
-///   APFS, and no amount of case folding makes those strings equal — they are
-///   different code points, not different cases.
+/// - **case**: `/notes/A.md` and `/notes/a.md` are one file on NTFS.
+/// - **Unicode normalization**: `café.md` spelled NFC and NFD are different
+///   code points, not different cases, and no amount of case folding makes
+///   those strings equal.
 /// - **symlinks**: `notes/today.md` may be a link to `archive/2026-08-03.md`.
 ///
 /// Which of those hold is a property of the **volume**, not of the platform:
-/// macOS can be formatted case-sensitive (APFSX), Linux can mount a
-/// case-insensitive volume, and the folding table used is the volume's, not
-/// Unicode's. That is why this asks the filesystem via `realpath`
+/// Linux can mount a case-insensitive volume, and the folding table used is
+/// the volume's, not Unicode's. That is why this asks the filesystem via `realpath`
 /// (`std::fs::canonicalize`) instead of guessing with `to_lowercase` — the
 /// guess is wrong in both directions, and being wrong in the "these are the
 /// same file" direction merges two genuinely different documents.
@@ -445,8 +443,8 @@ pub(crate) mod tests {
     /// Does the volume `dir` lives on fold case? The tests below assert
     /// different things depending on the answer, because the point of
     /// `canonical_identity` is that it reports what the FILESYSTEM does rather
-    /// than what the platform usually does — a case-sensitive volume on macOS
-    /// and a case-insensitive volume on Linux both exist and both must work.
+    /// than what the platform usually does — a case-insensitive volume on
+    /// Windows and a case-sensitive one on Linux both exist and both must work.
     fn folds_case(dir: &Path) -> bool {
         let upper = dir.join("CaseProbe.md");
         fs::write(&upper, b"probe").unwrap();
@@ -595,10 +593,8 @@ pub(crate) mod tests {
         // still gets an identity, and it has to be a different one.
         //
         // It runs on every platform and every volume, which matters because the
-        // two axes cannot all be reproduced on one machine: macOS folds Unicode
-        // normalization on every filesystem it mounts, so the "normalization
-        // distinguishes these" branch of the test above is only ever taken on
-        // Linux and Windows. This asserts the same underlying property here.
+        // two axes cannot all be reproduced on one machine. This asserts the
+        // same underlying property.
         let existing = nested.join("taken.md");
         fs::write(&existing, b"body").unwrap();
         assert_ne!(
