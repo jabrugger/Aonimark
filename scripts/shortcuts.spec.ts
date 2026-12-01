@@ -95,24 +95,12 @@ describe('viewer keymap', () => {
 		assert.equal(viewerCommandFor(chord('+', 'Equal', { ctrlKey: true, shiftKey: true, altKey: true }), READING), null);
 	});
 
-	test('Mod+L reaches Auto-Reload from every mode, including the preview', () => {
-		// #692. The chord used to exist only as an `editorAction`, so Monaco owned
-		// it and it did nothing in the preview — the exact inverse of where the
-		// Auto-Reload button was drawn, while the shortcut panel advertised it in
-		// all three modes regardless. The button now appears in all three; this is
-		// the other surface agreeing.
-		const modL = chord('l', 'KeyL', { ctrlKey: true });
-		assert.equal(viewerCommandFor(modL, READING), 'toggle-live-mode');
-		assert.equal(
-			viewerCommandFor(modL, { ...READING}),
-			'toggle-live-mode',
-		);
-		assert.equal(viewerCommandFor(modL, { ...READING}), 'toggle-live-mode');
-
-		// And it is Mod+L, not the cross product Mod+Shift+L / Mod+Alt+L.
-		assert.equal(viewerCommandFor(chord('l', 'KeyL', { ctrlKey: true, shiftKey: true }), READING), null);
-		assert.equal(viewerCommandFor(chord('l', 'KeyL', { ctrlKey: true, altKey: true }), READING), null);
-		assert.equal(viewerCommandFor(chord('l', 'KeyL'), READING), null);
+	test('Mod+L is not bound', () => {
+		// Auto-reload is a toggle a user flips rarely, from the menu or the title
+		// bar; it gave up its chord so Ctrl+L stays free.
+		for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+			assert.equal(viewerCommandFor(chord('l', 'KeyL', modifiers), READING), null);
+		}
 	});
 
 	test('Mod+Alt+Z reaches Zen mode from the preview', () => {

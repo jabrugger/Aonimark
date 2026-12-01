@@ -70,8 +70,8 @@ export type ShortcutEntry = {
 	 * The command the document-level dispatcher means by this row's chords when
 	 * the editor does not have focus.
 	 *
-	 * One entry means every chord in the row runs it (`file-new` binds both
-	 * `Mod+T` and `Mod+N`); otherwise there is one per chord, in `chords` order.
+	 * One entry means every chord in the row runs it; otherwise there is one
+	 * per chord, in `chords` order.
 	 *
 	 * A `ViewerCommand` rather than a function name, now that the dispatcher has
 	 * a module of its own: the compiler now rejects a row naming a
@@ -102,9 +102,9 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
 	{
 		id: 'file-new',
 		labelKey: 'menu.newFile',
-		// Both are bound. `Mod+T` first because that is what the tab strip's `+`
-		// button and the app menu have always printed.
-		chords: ['Mod+T', 'Mod+N'],
+		// `Mod+N` only. `Mod+T` was a leftover from the tab strip, and with one
+		// document per window there is no tab for it to mean.
+		chords: ['Mod+N'],
 		group: 'file',
 		documentCommands: ['new-file'],
 	},
@@ -167,13 +167,6 @@ export const SHORTCUTS: readonly ShortcutEntry[] = [
 	},
 
 	// ---------------------------------------------------------------- view
-	{
-		id: 'view-toggle-live',
-		labelKey: 'menu.autoReload',
-		chords: ['Mod+L'],
-		group: 'view',
-		documentCommands: ['toggle-live-mode'],
-	},
 	{
 		id: 'toggle-zen-mode',
 		labelKey: 'menu.zenMode',

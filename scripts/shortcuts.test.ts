@@ -92,7 +92,7 @@ describe('shortcut registry', () => {
 				}
 			}
 		}
-		assert.ok(checked > 40, `only ${checked} document chords were checked`);
+		assert.ok(checked >= 38, `only ${checked} document chords were checked`);
 	});
 
 	/** Every macOS menu item that carries an accelerator, in every state that changes which. */
@@ -487,24 +487,19 @@ describe('shortcut registry', () => {
 });
 
 describe('formatting shortcuts keymap', () => {
-	test('Ctrl/Cmd+T means new file outside the editor too, on every platform', () => {
-		// This is #392. Before the fix the document-level handler answered the same
-		// chord with `tabManager.addHomeTab`, so the meaning of Ctrl+T depended on
-		// where the caret was — Monaco consumes the keystroke and stops it
-		// propagating only when it is the editor that has focus.
+	test('Ctrl/Cmd+N is new file on every platform, and Ctrl/Cmd+T is nothing', () => {
+		// #392 gave Ctrl+T one meaning across the editor and the document handler.
+		// With one document per window there is no tab for it to open, so the
+		// tab-era alias is gone and New is the conventional Ctrl+N alone.
 		for (const platform of PLATFORMS) {
 			const keymap = documentKeymap(platform.osType);
-			for (const chord of platform.mac ? ['Meta+T', 'Meta+N'] : ['Ctrl+T', 'Ctrl+N']) {
-				assert.equal(
-					keymap.get(chord),
-					'new-file',
-					`${chord} on ${platform.name} opens a new file and nothing else`,
-				);
-			}
+			const [n, t] = platform.mac ? ['Meta+N', 'Meta+T'] : ['Ctrl+N', 'Ctrl+T'];
+			assert.equal(keymap.get(n), 'new-file', `${n} on ${platform.name} opens a new file`);
+			assert.equal(keymap.get(t), undefined, `${t} on ${platform.name} does nothing`);
 		}
 	});
 
-	test('the macOS menu gives Cmd+T and Cmd+N no meaning but New File', () => {
+	test('the macOS menu gives Cmd+N no meaning but New File, and Cmd+T none', () => {
 		// The third code path in #392: a menu item on Cmd+T would be a meaning
 		// above both layers above, and neither of them could see it.
 		const flatten = (nodes: readonly MenuNode[]): MenuNode[] =>

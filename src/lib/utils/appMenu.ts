@@ -80,7 +80,7 @@ export function buildMenuModel(state: MenuState): MenuNode[] {
 			kind: 'submenu',
 			text: t('menu.file', lang),
 			items: [
-				viewer(t('menu.newFile', lang), 'new-file', 'file-new', 1),
+				viewer(t('menu.newFile', lang), 'new-file', 'file-new'),
 				viewer(t('menu.openFile', lang), 'open-file', 'file-open'),
 				separator,
 				viewer(t('menu.closeFile', lang), 'close-file', 'file-close'),
@@ -112,7 +112,8 @@ export function buildMenuModel(state: MenuState): MenuNode[] {
 			kind: 'submenu',
 			text: t('menu.view', lang),
 			items: [
-				check(t('menu.autoReload', lang), { viewer: 'toggle-live-mode' }, state.liveMode, 'view-toggle-live'),
+				// Auto-reload is a setting a user flips rarely; it has no chord to collide with.
+				check(t('menu.autoReload', lang), { viewer: 'toggle-live-mode' }, state.liveMode),
 				separator,
 				viewer(t('menu.zoomIn', lang), 'zoom-in', 'view-zoom-in'),
 				viewer(t('menu.zoomOut', lang), 'zoom-out', 'view-zoom-out'),
