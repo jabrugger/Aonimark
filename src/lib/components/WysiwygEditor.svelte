@@ -32,6 +32,7 @@
 	import { cursor } from '@milkdown/kit/plugin/cursor';
 	import { trailing } from '@milkdown/kit/plugin/trailing';
 	import { callCommand, getMarkdown, insert, replaceAll } from '@milkdown/kit/utils';
+	import { convertFileSrc } from '@tauri-apps/api/core';
 	import type { EditorView } from '@milkdown/prose/view';
 	import { t, type LanguageCode } from '../utils/i18n.js';
 	import {
@@ -47,6 +48,7 @@
 		type FindStatus,
 	} from '../utils/documentFind.js';
 	import FindBar from './FindBar.svelte';
+	import { imageViews, type ImageContext } from '../utils/localImages.js';
 	import { blankAreaCaret, focusEditor, placeCaret } from '../utils/editorFocus.js';
 	import { splitFrontMatter, withLineEnding, wysiwygStringifyOptions } from '../utils/wysiwygMarkdown.js';
 
@@ -58,9 +60,12 @@
 		language = 'en',
 		onchange,
 		onrequesturl,
+		documentPath = '',
 		toolbarHeight = $bindable(0),
 	} = $props<{
 		value: string;
+		/** The file the document lives in, which relative image paths resolve against; '' when unsaved. */
+		documentPath?: string;
 		language?: LanguageCode;
 		onchange: (markdown: string) => void;
 		onrequesturl: (defaultText: string) => Promise<string | null>;
@@ -137,6 +142,9 @@
 		handlers.onrequesturl = onrequesturl;
 	});
 
+	// Images resolve against the document's folder, read when each one is drawn.
+	const images: ImageContext = { documentPath: () => documentPath, toAssetUrl: (path) => convertFileSrc(path) };
+
 	/** The markdown last sent upward, so an echo (our own edit) is not re-applied. */
 	let lastEmitted = '';
 
@@ -209,6 +217,7 @@
 			.use(cursor)
 			.use(trailing)
 			.use(findPlugin)
+			.use(imageViews(images))
 			.create()
 			.then((created) => {
 				editor = created;
@@ -677,6 +686,8 @@
 
 	.wysiwyg-surface :global(.milkdown img) {
 		max-width: 100%;
+		/* Keeps the shape when max-width narrows an image that names a height. */
+		height: auto;
 	}
 
 	.wysiwyg-surface :global(.milkdown table) {
