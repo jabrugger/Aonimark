@@ -132,11 +132,9 @@ export function viewerCommandFor(e: KeyStroke, context: KeyContext): ViewerComma
 	// A bare `osType` check rather than `platformOf`, which folds Linux into
 	// Windows. `'unknown'` at startup does not match, so it fails closed.
 	if (context.osType === 'windows' && mod && code === 'F4') return 'close-file';
-	// New file: both keys.
-	if (mod && (key === 't' || key === 'n')) return 'new-file';
+	if (mod && key === 'n') return 'new-file';
 	if (mod && key === 'o') return 'open-file';
 	if (mod && key === 'q') return 'app-exit';
-	if (mod && key === 'l') return 'toggle-live-mode';
 	// `code`, not `key`: Option turns Z into Ω on a Mac.
 	if (modAlt && code === 'KeyZ') return 'toggle-zen-mode';
 	// Save As, then Save: Shift tells them apart.
