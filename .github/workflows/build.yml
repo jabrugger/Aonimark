@@ -118,7 +118,7 @@ jobs:
             arch: x64
             target: ''
             rust_target: ''
-          - platform: macos-latest
+          - platform: macos-15
             os: macos
             arch: universal
             target: 'universal-apple-darwin'
