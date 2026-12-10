@@ -5,7 +5,7 @@
 
   [![GitHub Release](https://img.shields.io/github/v/release/jabrugger/Aonimark?style=flat-square)](https://github.com/jabrugger/Aonimark/releases/latest)
 
-  <p>A small, fast Markdown editor for Windows and Linux. You write in a rich editor; the file on disk stays plain Markdown.</p>
+  <p>A simple, fast WYSIWYG Markdown editor for Windows and Linux. Write and format directly without needing to know Markdown syntax; the file on disk stays plain Markdown.</p>
 </div>
 
 <br />
@@ -19,7 +19,9 @@
 - Opens `.md`, `.markdown`, `.mdown`, `.mkd` and `.txt`, in several text encodings.
 - 26 interface languages. No telemetry. Free and open source.
 
-It is deliberately not a Word: there are no diagrams, maths, tabs, folders or export. Those are tracked as issues for later.
+Aonimark is deliberately WYSIWYG-only: there is no raw Markdown source view, so anyone can edit `.md` files visually without learning Markdown code.
+
+It is also deliberately not a Word: there are no diagrams, maths, tabs, folders or export. Those are tracked as issues for later.
 
 ## Download
 

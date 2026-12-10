@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, onTestFinished, test } from 'vitest';
 
-import { Editor, defaultValueCtx, editorViewCtx, remarkStringifyOptionsCtx, rootCtx } from '@milkdown/kit/core';
+import {
+	Editor,
+	defaultValueCtx,
+	editorViewCtx,
+	editorViewOptionsCtx,
+	remarkStringifyOptionsCtx,
+	rootCtx,
+} from '@milkdown/kit/core';
+import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { Selection } from '@milkdown/prose/state';
 import type { EditorView } from '@milkdown/prose/view';
 import { commonmark } from '@milkdown/kit/preset/commonmark';
@@ -10,6 +18,7 @@ import { getMarkdown } from '@milkdown/kit/utils';
 
 import { blankAreaCaret, focusEditor, placeCaret } from '../src/lib/utils/editorFocus.js';
 import { imageViews, loneImageTag, resolveImageSrc } from '../src/lib/utils/localImages.js';
+import { markdownPastePlugin } from '../src/lib/utils/markdownPaste.js';
 import { splitFrontMatter, withLineEnding, wysiwygStringifyOptions } from '../src/lib/utils/wysiwygMarkdown.js';
 import { readSource, sampleFiles } from './sourceTree.js';
 
@@ -353,5 +362,144 @@ describe('images show what the document points at', () => {
 		// Other HTML is still shown as its source.
 		assert.ok([...root.querySelectorAll('span[data-type="html"]')].some((span) => span.textContent?.startsWith('<details>')));
 		assert.equal(editor.action(getMarkdown()), markdown);
+	});
+});
+
+describe('pasting Markdown syntax as formatted content', () => {
+	async function mountPasteEditor(initial = '') {
+		const root = document.createElement('div');
+		document.body.append(root);
+		const editor = await Editor.make()
+			.config((ctx) => {
+				ctx.set(rootCtx, root);
+				ctx.set(defaultValueCtx, initial);
+				ctx.update(remarkStringifyOptionsCtx, (prev) => ({ ...prev, ...wysiwygStringifyOptions(initial) }));
+				// jsdom has no layout, so ProseMirror's scrollToSelection throws on Text nodes.
+				ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, handleScrollToSelection: () => true }));
+			})
+			.use(commonmark)
+			.use(gfm)
+			.use(markdownPastePlugin)
+			.use(clipboard)
+			.create();
+		const view = editor.action((ctx) => ctx.get(editorViewCtx));
+		onTestFinished(() => {
+			void editor.destroy();
+			root.remove();
+		});
+		return { editor, view, root };
+	}
+
+	function dispatchPaste(view: EditorView, data: Record<string, string>) {
+		const clipboardData = {
+			getData: (type: string) => data[type] ?? '',
+			types: Object.keys(data),
+		};
+		const event = new Event('paste', { bubbles: true, cancelable: true }) as ClipboardEvent;
+		Object.defineProperty(event, 'clipboardData', { value: clipboardData });
+		view.dom.dispatchEvent(event);
+	}
+
+	test('plain-text Markdown pastes as formatted headings, lists, marks and tables', async () => {
+		const { editor, view, root } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': '# Title\r\n\r\n**Bold** and *italic*\r\n\r\n- one\r\n- two\r\n\r\n| A | B |\r\n|---|---|\r\n| 1 | 2 |',
+		});
+
+		assert.equal(root.querySelector('h1')?.textContent, 'Title');
+		assert.equal(root.querySelector('strong')?.textContent, 'Bold');
+		assert.equal(root.querySelector('em')?.textContent, 'italic');
+		assert.equal(root.querySelectorAll('li').length, 2);
+		assert.equal(root.querySelectorAll('table tr').length, 2);
+		assert.equal(
+			editor.action(getMarkdown()),
+			'# Title\n\n**Bold** and *italic*\n\n- one\n- two\n\n| A | B |\n| - | - |\n| 1 | 2 |\n',
+		);
+	});
+
+	test('inline Markdown merges into the current paragraph without splitting it', async () => {
+		const { editor, view } = await mountPasteEditor('Hello  world');
+		// Place caret between the two spaces after "Hello " (doc pos 1 is start of paragraph text).
+		placeCaret(view, 7);
+		dispatchPaste(view, { 'text/plain': '**dear** *old*' });
+
+		assert.equal(editor.action(getMarkdown()), 'Hello **dear** *old* world\n');
+	});
+
+	test('Markdown copied with plain wrapper HTML (browser, chat, Docs) is parsed instead of kept literal', async () => {
+		const { editor, view, root } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': '## Notes\n\n- **First** item\n- [Link](https://example.com)',
+			'text/html': '<div>## Notes</div><div><br></div><div>- **First** item</div><div>- [Link](https://example.com)</div>',
+		});
+
+		assert.equal(root.querySelector('h2')?.textContent, 'Notes');
+		assert.equal(root.querySelector('strong')?.textContent, 'First');
+		assert.equal(root.querySelector('a')?.getAttribute('href'), 'https://example.com');
+		assert.equal(editor.action(getMarkdown()), '## Notes\n\n- **First** item\n- [Link](https://example.com)\n');
+	});
+
+	test('Markdown copied from VS Code parses as formatted content instead of a code block', async () => {
+		const { editor, view, root } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': '# From VS Code\n\nSome **bold** text',
+			'text/html': '<div><span># From VS Code</span></div>',
+			'vscode-editor-data': JSON.stringify({ mode: 'markdown' }),
+		});
+
+		assert.equal(root.querySelector('pre'), null);
+		assert.equal(root.querySelector('h1')?.textContent, 'From VS Code');
+		assert.equal(editor.action(getMarkdown()), '# From VS Code\n\nSome **bold** text\n');
+	});
+
+	test('code copied from VS Code in a programming language still pastes as a code block', async () => {
+		const { editor, view } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': 'const x = 1;',
+			'vscode-editor-data': JSON.stringify({ mode: 'typescript' }),
+		});
+
+		assert.equal(editor.action(getMarkdown()), '```typescript\nconst x = 1;\n```\n');
+	});
+
+	test('rich HTML copied from a formatted page keeps its formatting', async () => {
+		const { editor, view } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': 'Title\nBold text',
+			'text/html': '<h1>Title</h1><p><strong>Bold</strong> text</p>',
+		});
+
+		assert.equal(editor.action(getMarkdown()), '# Title\n\n**Bold** text\n');
+	});
+
+	test('a non-Markdown preformatted code block does not turn comments into headings', async () => {
+		const { editor, view, root } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': '# python comment\nx = 1',
+			'text/html': '<pre><code class="language-python"># python comment\nx = 1</code></pre>',
+		});
+
+		assert.equal(root.querySelector('h1'), null);
+		assert.ok(editor.action(getMarkdown()).includes('# python comment'));
+	});
+
+	test('a Markdown-tagged code block is parsed as formatted Markdown', async () => {
+		const { editor, view, root } = await mountPasteEditor();
+		dispatchPaste(view, {
+			'text/plain': '# Guide\n\n**Step 1**',
+			'text/html': '<pre><code class="language-markdown"># Guide\n\n**Step 1**</code></pre>',
+		});
+
+		assert.equal(root.querySelector('h1')?.textContent, 'Guide');
+		assert.equal(editor.action(getMarkdown()), '# Guide\n\n**Step 1**\n');
+	});
+
+	test('pasting Markdown inside a code block keeps it literal', async () => {
+		const { editor, view } = await mountPasteEditor('```\n\n```\n');
+		// Position inside the code block.
+		placeCaret(view, 1);
+		dispatchPaste(view, { 'text/plain': '# Not a heading' });
+
+		assert.equal(editor.action(getMarkdown()), '```\n# Not a heading\n```\n');
 	});
 });

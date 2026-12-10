@@ -49,6 +49,7 @@
 	} from '../utils/documentFind.js';
 	import FindBar from './FindBar.svelte';
 	import { imageViews, type ImageContext } from '../utils/localImages.js';
+	import { markdownPastePlugin } from '../utils/markdownPaste.js';
 	import { blankAreaCaret, focusEditor, placeCaret } from '../utils/editorFocus.js';
 	import { splitFrontMatter, withLineEnding, wysiwygStringifyOptions } from '../utils/wysiwygMarkdown.js';
 
@@ -213,6 +214,7 @@
 			.use(commonmark)
 			.use(gfm)
 			.use(history)
+			.use(markdownPastePlugin)
 			.use(clipboard)
 			.use(cursor)
 			.use(trailing)

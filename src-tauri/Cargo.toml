@@ -1,7 +1,7 @@
 [package]
 name = "Aonimark"
 version = "0.2.3"
-description = "Simple Markdown viewer and text editor"
+description = "A simple WYSIWYG Markdown editor — write visually without needing to know Markdown syntax"
 authors = ["Alec Ames <dev@alecames.com>"]
 license = "BSD-3-Clause"
 edition = "2021"

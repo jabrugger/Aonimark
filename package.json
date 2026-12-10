@@ -1,7 +1,7 @@
 {
 	"name": "aonimark",
 	"version": "0.2.3",
-	"description": "The WordPad of Markdown.",
+	"description": "The WordPad of Markdown — a simple WYSIWYG editor that lets you edit .md files without knowing Markdown syntax.",
 	"type": "module",
 	"imports": {
 		"#lib/*": "./src/lib/*"
