@@ -808,13 +808,7 @@ pub fn handle_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri:
 }
 
 #[cfg(test)]
-mod tests {
-    
-    
-
-    
-
-}
+mod tests {}
 
 /// Does a watch armed on a FILE survive that file being replaced by a rename?
 ///
@@ -828,25 +822,10 @@ mod tests {
 /// If this fails on a platform, the watcher there stops reporting anything
 /// after the first save, silently and for the rest of the session.
 #[cfg(test)]
-mod watch_targeting {
-    
-    
-    
-
-}
+mod watch_targeting {}
 
 #[cfg(test)]
-mod coalesced_calls {
-    
-    
-    
-
-}
+mod coalesced_calls {}
 
 #[cfg(test)]
-mod watch_survives_rename {
-    
-    
-    
-
-}
+mod watch_survives_rename {}

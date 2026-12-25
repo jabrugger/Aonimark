@@ -1,9 +1,7 @@
 //! Every `#[tauri::command]` the frontend can `invoke`, plus the blocking
 //! helpers they run on the pool.
 
-use crate::fs_safety::{
-    atomic_write, canonical_identity, encode_text, read_to_string_lossy,
-};
+use crate::fs_safety::{atomic_write, canonical_identity, encode_text, read_to_string_lossy};
 use crate::window_runtime::{self, WatcherState};
 use std::fs;
 use std::path::Path;

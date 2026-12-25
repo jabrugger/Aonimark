@@ -889,7 +889,6 @@ pub(crate) mod tests {
         assert_ne!(mojibake.into_bytes(), original);
     }
 
-
     #[test]
     fn valid_utf8_is_never_handed_to_the_detector() {
         // Detection is a heuristic; UTF-8 is not. A file that decodes as UTF-8
