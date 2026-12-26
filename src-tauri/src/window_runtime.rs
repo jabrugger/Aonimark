@@ -808,7 +808,460 @@ pub fn handle_window_event<R: Runtime>(window: &tauri::Window<R>, event: &tauri:
 }
 
 #[cfg(test)]
-mod tests {}
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    /// Compiles only when `command` returns a future: Tauri runs a sync command
+    /// on the main thread, which freezes every window until it returns.
+    fn runs_off_the_main_thread<F: std::future::Future>(_command: F) {}
+
+    #[test]
+    fn saving_the_window_state_runs_off_the_main_thread() {
+        // Two fsyncs, ~8 ms of a frozen window on the main thread. Built, never run.
+        let _ = |window: tauri::Window, app: AppHandle| {
+            runs_off_the_main_thread(save_window_state(window, app, String::new()))
+        };
+    }
+
+    // Several paths can arrive before the window asks for them, and every one
+    // has to reach it. The defect this guards against consumed only the first.
+    #[test]
+    fn every_path_queued_at_startup_is_delivered_once() {
+        let mut pending = Some(Vec::new());
+        assert!(queue_startup_file(&mut pending, "/n/a.md"));
+        assert!(queue_startup_file(&mut pending, "/n/b.md"));
+        let opened = pending.take().unwrap();
+        assert_eq!(
+            merge_startup_files(opened, vec!["/n/c.md".into()]),
+            vec!["/n/a.md", "/n/b.md", "/n/c.md"]
+        );
+        // argv naming one of them again does not open it twice.
+        assert_eq!(
+            merge_startup_files(vec!["/n/a.md".into()], vec!["/n/a.md".into()]),
+            vec!["/n/a.md"]
+        );
+        // Once taken, a later file is not queued for the launch window again.
+        assert!(!queue_startup_file(&mut pending, "/n/d.md"));
+        assert_eq!(pending, None);
+    }
+
+    // `aonimark a.md b.md` with Aonimark already running arrives here instead of
+    // at `send_markdown_path`. Taking only the first path opened a.md alone,
+    // and emitting straight to a window lost the files that arrived before
+    // the launch window listened (Explorer launches one process per file).
+    #[test]
+    // Not on Windows: the mock runtime pulls in Common Controls v6 entry
+    // points, and a test binary has no manifest declaring them, so it fails to
+    // load (STATUS_ENTRYPOINT_NOT_FOUND) before any test runs.
+    #[cfg(not(windows))]
+    fn a_second_launch_hands_every_argv_path_to_the_running_window() {
+        let app = tauri::test::mock_app();
+        app.manage(AppState::new());
+        let args = ["aonimark", "a.md", "b.md"].map(String::from).to_vec();
+        handle_single_instance(app.handle(), args, "/n".into());
+        let pending = lock_recover(&app.state::<AppState>().startup_files).clone();
+        let expected =
+            ["a.md", "b.md"].map(|name| Path::new("/n").join(name).display().to_string());
+        assert_eq!(pending, Some(expected.to_vec()));
+    }
+
+    #[test]
+    fn only_a_path_with_nothing_there_is_missing() {
+        let dir = std::env::temp_dir().join(format!("aonimark-missing-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.md");
+        fs::write(&file, b"x").unwrap();
+        assert!(!names_no_file(&file));
+        assert!(!names_no_file(&dir));
+        assert!(names_no_file(&dir.join("b.md")));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn idle_watcher() -> RecommendedWatcher {
+        RecommendedWatcher::new(|_: notify::Result<notify::Event>| {}, Config::default()).unwrap()
+    }
+
+    #[test]
+    fn a_watch_that_finishes_arming_late_never_replaces_a_newer_request() {
+        let state = WatcherState::new();
+        let slow = state.request("main");
+        let fast = state.request("main");
+        assert!(state.install("main".into(), fast, idle_watcher()));
+        assert!(
+            !state.install("main".into(), slow, idle_watcher()),
+            "the older request replaced the newer watch"
+        );
+    }
+
+    #[test]
+    fn unwatch_and_window_close_cancel_a_watch_still_arming() {
+        let state = WatcherState::new();
+        let pending = state.request("main");
+        state.unwatch("main");
+        assert!(!state.install("main".into(), pending, idle_watcher()));
+        assert!(lock_recover(&state.watchers).is_empty());
+
+        let pending = state.request("other");
+        state.forget_window("other");
+        assert!(
+            !state.install("other".into(), pending, idle_watcher()),
+            "a watch for a destroyed window was installed and leaked"
+        );
+        assert!(lock_recover(&state.watchers).is_empty());
+    }
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    /// A private directory to keep the pin file in, so a test never touches the
+    /// real `app_config_dir` and two runs cannot collide.
+    fn temp_dir(tag: &str) -> std::path::PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("aonimark-{tag}-{nonce}"));
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn recovery_paths_accept_only_safe_window_labels() {
+        let dir = Path::new("unsaved-recovery");
+        for label in ["main", "window-123", "A_b-09"] {
+            assert_eq!(
+                label_file(dir, label).unwrap(),
+                dir.join(format!("{label}.json"))
+            );
+        }
+        for label in [
+            "", ".", "..", "../main", "a/b", "a\\b", "/main", "a.json", "a b", "é",
+        ] {
+            assert!(label_file(dir, label).is_err(), "accepted {label:?}");
+        }
+    }
+
+    #[test]
+    fn recovery_snapshots_are_separate_and_empty_save_removes_only_its_window() {
+        let root = temp_dir("recovery");
+        let dir = root.join("unsaved-recovery");
+        assert!(load_unsaved_recovery_at(&dir).unwrap().is_empty());
+        save_unsaved_recovery_at(&dir, "main", "[]").unwrap();
+        assert!(!dir.exists());
+        save_unsaved_recovery_at(&dir, "main", r#"[{"content":"draft"}]"#).unwrap();
+        save_unsaved_recovery_at(&dir, "window-2", r#"[{"content":"other"}]"#).unwrap();
+        save_unsaved_recovery_at(&dir, "main", r#"[{"content":"updated"}]"#).unwrap();
+        assert_eq!(
+            load_unsaved_recovery_at(&dir).unwrap(),
+            vec![
+                ("main".to_string(), r#"[{"content":"updated"}]"#.to_string()),
+                (
+                    "window-2".to_string(),
+                    r#"[{"content":"other"}]"#.to_string()
+                ),
+            ]
+        );
+        save_unsaved_recovery_at(&dir, "main", " [] \n").unwrap();
+        assert_eq!(load_unsaved_recovery_at(&dir).unwrap().len(), 1);
+        clear_unsaved_recovery_at(&dir, &["window-2".into(), "missing".into()]).unwrap();
+        assert!(load_unsaved_recovery_at(&dir).unwrap().is_empty());
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn recovery_clear_validates_all_labels_before_removing_anything() {
+        let dir = temp_dir("recovery-validation");
+        save_unsaved_recovery_at(&dir, "main", "[1]").unwrap();
+        assert!(clear_unsaved_recovery_at(&dir, &["main".into(), "../outside".into()]).is_err());
+        assert_eq!(fs::read_to_string(dir.join("main.json")).unwrap(), "[1]");
+        assert!(save_unsaved_recovery_at(&dir, "../outside", "[2]").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn recovery_load_ignores_invalid_names_and_returns_unreadable_files_empty() {
+        let dir = temp_dir("recovery-read");
+        fs::write(dir.join("bad.name.json"), "ignored").unwrap();
+        fs::write(dir.join(".json"), "ignored").unwrap();
+        fs::write(dir.join("main.tmp"), "ignored").unwrap();
+        fs::create_dir(dir.join("directory.json")).unwrap();
+        assert!(load_unsaved_recovery_at(&dir).unwrap().is_empty());
+        fs::write(dir.join("main.json"), [0xff]).unwrap();
+        fs::write(dir.join("window-2.json"), "[1]").unwrap();
+        assert_eq!(
+            load_unsaved_recovery_at(&dir).unwrap(),
+            vec![
+                ("main".to_string(), String::new()),
+                ("window-2".to_string(), "[1]".to_string()),
+            ]
+        );
+        assert_eq!(fs::read(dir.join("main.json")).unwrap(), [0xff]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn recovery_does_not_follow_a_snapshot_symlink_into_a_document() {
+        let dir = temp_dir("recovery-symlink");
+        let document = dir.join("original.md");
+        fs::write(&document, "original").unwrap();
+        std::os::unix::fs::symlink(&document, dir.join("main.json")).unwrap();
+        assert!(save_unsaved_recovery_at(&dir, "main", "[1]").is_err());
+        assert!(load_unsaved_recovery_at(&dir).unwrap().is_empty());
+        clear_unsaved_recovery_at(&dir, &["main".into()]).unwrap();
+        assert_eq!(fs::read_to_string(document).unwrap(), "original");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn main_keeps_its_old_files_and_other_windows_get_one_each() {
+        let config = Path::new("config");
+        assert_eq!(
+            window_state_path_in(config, "main").unwrap(),
+            config.join("window-state-v2.json")
+        );
+        assert_eq!(
+            restore_progress_path_in(config, "main").unwrap(),
+            config.join("restore-progress-v1.json")
+        );
+        assert_eq!(
+            window_state_path_in(config, "window-ab12").unwrap(),
+            config.join("window-state").join("window-ab12.json")
+        );
+        assert_eq!(
+            restore_progress_path_in(config, "window-ab12").unwrap(),
+            config.join("restore-progress").join("window-ab12.json")
+        );
+        for label in ["settings", "", "window-../main", "window-a/b", "window-a.b"] {
+            assert!(
+                window_state_path_in(config, label).is_err(),
+                "accepted {label:?}"
+            );
+            assert!(
+                restore_progress_path_in(config, label).is_err(),
+                "accepted {label:?}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_window_snapshot_does_not_follow_a_symlink_into_a_document() {
+        let config = temp_dir("window-state-symlink");
+        let document = config.join("original.md");
+        fs::write(&document, "original").unwrap();
+        fs::create_dir(config.join("window-state")).unwrap();
+        std::os::unix::fs::symlink(&document, config.join("window-state").join("window-a.json"))
+            .unwrap();
+        assert!(save_window_state_in(&config, "window-a", "x").is_err());
+        assert_eq!(fs::read_to_string(document).unwrap(), "original");
+        fs::remove_dir_all(config).unwrap();
+    }
+
+    #[test]
+    fn an_orphan_backup_is_handed_out_once() {
+        let records = || {
+            vec![
+                ("main".to_string(), "m".to_string()),
+                ("window-crashed".to_string(), "c".to_string()),
+                ("window-open".to_string(), "o".to_string()),
+            ]
+        };
+        let orphan = |label: &str| label == "window-crashed";
+        let labels = |taken: Vec<(String, String)>| -> Vec<String> {
+            taken.into_iter().map(|(label, _)| label).collect()
+        };
+        let mut claimed = HashSet::new();
+        assert_eq!(
+            labels(claim_recovery_records(
+                records(),
+                "window-open",
+                orphan,
+                &mut claimed
+            )),
+            ["window-crashed", "window-open"]
+        );
+        assert_eq!(
+            labels(claim_recovery_records(
+                records(),
+                "main",
+                orphan,
+                &mut claimed
+            )),
+            ["main"]
+        );
+    }
+
+    /// argv, as the shell would hand it over: `argv[0]` and then the arguments.
+    fn argv(args: &[&str]) -> Vec<String> {
+        std::iter::once("aonimark")
+            .chain(args.iter().copied())
+            .map(String::from)
+            .collect()
+    }
+
+    /// Nothing that names a directory may reach the frontend as a document.
+    ///
+    /// A tab whose path is a directory cannot be read and cannot be saved, and
+    /// it is not disposable either: it HAS a path, so the session serialiser
+    /// keeps it and every later launch restores it and fails again.
+    ///
+    /// The trailing-separator cases are the ones the existence check alone does
+    /// not answer: `gone/` names no directory that exists, but it still cannot
+    /// name a file. Without that guard the last two entries come back.
+    #[test]
+    fn an_argument_naming_a_directory_is_never_offered_as_a_document() {
+        let dir = temp_dir("argv-directory");
+        let sep = std::path::MAIN_SEPARATOR;
+        let with_sep = format!("{}{}", dir.display(), sep);
+        let missing_with_sep = format!("{}{}", dir.join("gone").display(), sep);
+
+        let args = argv(&[
+            &dir.display().to_string(),
+            &with_sep,
+            ".",
+            "",
+            &missing_with_sep,
+            "notes/",
+        ]);
+
+        assert_eq!(startup_paths(&args, &dir), Vec::<String>::new());
+    }
+
+    /// A file the user has yet to write is a request, not a mistake: `vim` and
+    /// `code` both answer it with an empty buffer at that name, and argv cannot
+    /// tell it from a typo. Guards against "validate" being read as "reject
+    /// anything that fails `exists()`", which would answer `aonimark draft.md`
+    /// with an empty window and no explanation.
+    ///
+    /// The extension is not part of the question either — Aonimark's Open dialog
+    /// offers "All Files".
+    #[test]
+    fn a_file_that_does_not_exist_yet_is_still_offered() {
+        let dir = temp_dir("argv-missing");
+        let existing = dir.join("kept.png");
+        fs::write(&existing, b"not markdown").unwrap();
+        let missing = dir.join("draft.md");
+
+        let args = argv(&[
+            &missing.display().to_string(),
+            &existing.display().to_string(),
+        ]);
+
+        assert_eq!(
+            startup_paths(&args, &dir),
+            vec![
+                missing.display().to_string(),
+                existing.display().to_string()
+            ]
+        );
+    }
+
+    /// Relative arguments are resolved once, here, rather than by whichever
+    /// directory the reader happens to be in. The resolved string is what the
+    /// tab, the recent-files list and the watcher all keep.
+    #[test]
+    fn a_relative_argument_is_resolved_against_the_launch_directory() {
+        let dir = temp_dir("argv-relative");
+        let file = dir.join("notes.md");
+        fs::write(&file, b"# notes").unwrap();
+
+        let args = argv(&["-f", "notes.md"]);
+
+        assert_eq!(startup_paths(&args, &dir), vec![file.display().to_string()]);
+    }
+
+    /// The breadcrumb must never be readable half-written.
+    ///
+    /// Its two failure directions are not symmetric. A stale record costs one
+    /// spurious deferral: a document the user can reopen by hand. An empty or
+    /// truncated one parses as "no interruption", so the next launch walks
+    /// back into whatever killed the last one — the failure the record exists
+    /// to prevent. `fs::write` truncates before it writes, which puts an empty
+    /// file on disk for as long as the write takes, so the write goes through
+    /// a temp file and a rename instead.
+    ///
+    /// Asserts the property a reader can observe rather than the mechanism:
+    /// every read either fails (no file yet) or yields one of the payloads the
+    /// writer actually wrote, whole.
+    #[test]
+    fn a_reader_never_sees_a_half_written_breadcrumb() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize};
+
+        let dir = temp_dir("restore-progress-torn");
+        let path = dir.join("restore-progress-v1.json");
+
+        // Long enough that a truncating writer is observable. A hundred bytes
+        // might reach the file in one step on some filesystems and make this
+        // test lie; eight kilobytes will not.
+        let payloads: Vec<String> = (0..4u8)
+            .map(|i| {
+                let pending = format!("/{}{}.md", (b'a' + i) as char, "x".repeat(8192));
+                format!("{{\"running\":true,\"pending\":\"{pending}\",\"deferred\":[],\"interruptions\":0}}")
+            })
+            .collect();
+
+        let writing = AtomicBool::new(true);
+        let whole_reads = AtomicUsize::new(0);
+
+        std::thread::scope(|scope| {
+            scope.spawn(|| {
+                for round in 0..300 {
+                    write_restore_progress(&path, &payloads[round % payloads.len()]).unwrap();
+                }
+                writing.store(false, Ordering::Relaxed);
+            });
+            scope.spawn(|| {
+                while writing.load(Ordering::Relaxed) {
+                    // A failed read is the file not existing yet, which is the
+                    // one state startup already handles correctly.
+                    if let Ok(text) = fs::read_to_string(&path) {
+                        assert!(
+                            payloads.contains(&text),
+                            "a launch read a breadcrumb of {} bytes that is not any record the writer wrote; \
+                             startup would parse it as 'nothing was interrupted'",
+                            text.len()
+                        );
+                        whole_reads.fetch_add(1, Ordering::Relaxed);
+                    }
+                }
+            });
+        });
+
+        // Without this the assertion above is vacuous: a reader that never
+        // managed to open the file would sail through having checked nothing.
+        assert!(
+            whole_reads.load(Ordering::Relaxed) > 0,
+            "the reader never read the breadcrumb at all, so it proved nothing"
+        );
+
+        // The temp file is an implementation detail of the write and must not
+        // outlive it, or app_config_dir fills up one launch at a time.
+        let left_behind: Vec<String> = fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name != "restore-progress-v1.json")
+            .collect();
+        assert_eq!(left_behind, Vec::<String>::new());
+
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Only the launch window's first show stays in the background (#702); a
+    /// detached tab window or the close walk revealing a window still activates.
+    #[test]
+    fn the_launch_window_is_shown_without_being_activated_on_a_cold_start() {
+        let shown = AtomicBool::new(false);
+        assert!(
+            !is_cold_start_show("window-a", &shown),
+            "another window's show is not the cold start"
+        );
+        assert!(is_cold_start_show(LAUNCH_LABEL, &shown));
+        assert!(
+            !is_cold_start_show(LAUNCH_LABEL, &shown),
+            "only the first show is quiet"
+        );
+    }
+}
 
 /// Does a watch armed on a FILE survive that file being replaced by a rename?
 ///
@@ -822,10 +1275,184 @@ mod tests {}
 /// If this fails on a platform, the watcher there stops reporting anything
 /// after the first save, silently and for the rest of the session.
 #[cfg(test)]
-mod watch_targeting {}
+mod watch_targeting {
+    use super::{event_concerns, watch_root};
+    use std::ffi::OsStr;
+    use std::path::{Path, PathBuf};
+
+    fn event(paths: &[&str]) -> notify::Event {
+        let mut e = notify::Event::new(notify::EventKind::Any);
+        e.paths = paths.iter().map(PathBuf::from).collect();
+        e
+    }
+
+    #[test]
+    fn a_watch_is_armed_on_the_containing_directory() {
+        assert_eq!(
+            watch_root(Path::new("/notes/a.md")),
+            PathBuf::from("/notes")
+        );
+        // No usable parent: the file itself, which is what it always was.
+        assert_eq!(watch_root(Path::new("a.md")), PathBuf::from("a.md"));
+        assert_eq!(watch_root(Path::new("/")), PathBuf::from("/"));
+    }
+
+    #[test]
+    fn only_events_naming_the_watched_file_get_through() {
+        let name = Some(OsStr::new("a.md"));
+        assert!(event_concerns(&event(&["/notes/a.md"]), name));
+        // A rename reports both sides; ours being either one is our business.
+        assert!(event_concerns(
+            &event(&["/notes/a.md.tmp99", "/notes/a.md"]),
+            name
+        ));
+        // The directory reports its other entries, and the temp file every
+        // `atomic_write` leaves beside the target is one of them.
+        assert!(!event_concerns(&event(&["/notes/b.md"]), name));
+        assert!(!event_concerns(&event(&["/notes/a.md.tmp99"]), name));
+        assert!(!event_concerns(&event(&[]), name));
+        // The fallback watch is on the file, so there is nothing to filter.
+        assert!(event_concerns(&event(&["/notes/b.md"]), None));
+    }
+}
 
 #[cfg(test)]
-mod coalesced_calls {}
+mod coalesced_calls {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    #[test]
+    fn a_burst_runs_once_after_it_and_a_later_call_runs_again() {
+        let runs = Arc::new(AtomicUsize::new(0));
+        let counter = runs.clone();
+        let call = super::coalesced(Duration::from_millis(100), move || {
+            counter.fetch_add(1, Ordering::SeqCst);
+        });
+
+        // Temp write, rename, metadata: one save.
+        for _ in 0..5 {
+            call();
+        }
+        assert_eq!(
+            runs.load(Ordering::SeqCst),
+            0,
+            "ran before the burst settled"
+        );
+        std::thread::sleep(Duration::from_millis(400));
+        assert_eq!(runs.load(Ordering::SeqCst), 1, "one save, one reload");
+
+        // The next save is its own change, not swallowed by the last one.
+        call();
+        std::thread::sleep(Duration::from_millis(400));
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+    }
+}
 
 #[cfg(test)]
-mod watch_survives_rename {}
+mod watch_survives_rename {
+    use notify::{Config, RecommendedWatcher, RecursiveMode, Watcher};
+    use std::sync::mpsc;
+    use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn a_file_watch_still_reports_after_the_file_is_replaced() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("aonimark-watch-{nonce}"));
+        std::fs::create_dir_all(&dir).unwrap();
+        let target = dir.join("notes.md");
+        std::fs::write(&target, b"one").unwrap();
+
+        let name = target.file_name().map(std::ffi::OsStr::to_os_string);
+        let (tx, rx) = mpsc::channel();
+        let mut watcher = RecommendedWatcher::new(
+            move |result: Result<notify::Event, notify::Error>| {
+                // The same two decisions `watch_file` makes, so this exercises
+                // the composition rather than notify on its own.
+                let Ok(event) = result else { return };
+                if !super::event_concerns(&event, name.as_deref()) {
+                    return;
+                }
+                // The names, not a bare tick. Which file an event was about is
+                // the only timing-independent way to ask whether the filter
+                // held: an event is allowed to arrive late, but it is never
+                // allowed to name somebody else's file.
+                let names: Vec<String> = event
+                    .paths
+                    .iter()
+                    .filter_map(|p| p.file_name())
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .collect();
+                let _ = tx.send(names);
+            },
+            Config::default(),
+        )
+        .unwrap();
+        // Exactly what `watch_file` arms.
+        watcher
+            .watch(&super::watch_root(&target), RecursiveMode::NonRecursive)
+            .unwrap();
+
+        let mut delivered: Vec<Vec<String>> = Vec::new();
+        let collect = |rx: &mpsc::Receiver<Vec<String>>, out: &mut Vec<Vec<String>>| {
+            let first = rx.recv_timeout(Duration::from_secs(5)).ok();
+            let reported = first.is_some();
+            out.extend(first);
+            while let Ok(more) = rx.try_recv() {
+                out.push(more);
+            }
+            reported
+        };
+
+        // First write in place, to prove the watch is live at all. Without this
+        // a dead watcher and a broken harness look identical.
+        std::fs::write(&target, b"two").unwrap();
+        let alive = collect(&rx, &mut delivered);
+
+        // Now the way `atomic_write` — and every editor that saves atomically —
+        // actually writes: a new file renamed over the old one.
+        let temp = dir.join("notes.md.tmp1234");
+        std::fs::write(&temp, b"three").unwrap();
+        std::fs::rename(&temp, &target).unwrap();
+        let replaced = collect(&rx, &mut delivered);
+
+        // The write that used to be invisible: the inode the watch was armed on
+        // is gone, and this one belongs to the file that replaced it.
+        std::fs::write(&target, b"four").unwrap();
+        let after = collect(&rx, &mut delivered);
+
+        // The watch covers the whole directory now, so the filter is the only
+        // thing keeping the neighbours out — including the temp file
+        // `atomic_write` drops beside every save.
+        std::fs::write(dir.join("unrelated.md"), b"not ours").unwrap();
+        std::fs::write(dir.join("notes.md.tmp5678"), b"nor this").unwrap();
+        std::thread::sleep(Duration::from_millis(1500));
+        while let Ok(more) = rx.try_recv() {
+            delivered.push(more);
+        }
+
+        std::fs::remove_dir_all(&dir).ok();
+        assert!(
+            alive,
+            "the watch reported nothing even for an in-place write"
+        );
+        assert!(replaced, "the rename itself was not reported");
+        assert!(
+            after,
+            "the watch died with the replaced inode: every later external change is invisible",
+        );
+        // Asserted over every event the run produced rather than over a quiet
+        // window, because a late event about the watched file is legitimate and
+        // a slow machine will produce one. What must never appear is a
+        // neighbour's name.
+        for names in &delivered {
+            assert!(
+                names.iter().any(|n| n == "notes.md"),
+                "an event about {names:?} was reported as a change to notes.md",
+            );
+        }
+    }
+}

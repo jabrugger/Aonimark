@@ -326,4 +326,57 @@ pub(crate) mod tests {
             assert!(self_update_supported_for(true));
         }
     }
+
+    #[test]
+    fn renaming_onto_an_existing_file_refuses_and_keeps_both() {
+        // Tab rename called `fs::rename` straight through, and rename replaces
+        // an existing target without asking: renaming a.md to b.md in a folder
+        // that already held b.md destroyed b.md.
+        let root = temp_path("rename-existing");
+        fs::create_dir_all(&root).unwrap();
+        let a = root.join("a.md");
+        let b = root.join("b.md");
+        fs::write(&a, b"a").unwrap();
+        fs::write(&b, b"b").unwrap();
+
+        assert!(rename_file_blocking(&a, &b).is_err());
+        assert_eq!(fs::read(&a).unwrap(), b"a");
+        assert_eq!(fs::read(&b).unwrap(), b"b");
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_rename_never_leaves_the_files_folder() {
+        // The new name is typed into the tab's Rename prompt and joined onto
+        // the old folder, so a separator in it would move the file.
+        let root = temp_path("rename-separator");
+        fs::create_dir_all(root.join("sub")).unwrap();
+        let a = root.join("a.md");
+        fs::write(&a, b"a").unwrap();
+
+        assert!(rename_file_blocking(&a, &root.join("sub").join("x.md")).is_err());
+        assert!(rename_file_blocking(&a, &root.join("..")).is_err());
+        assert_eq!(fs::read(&a).unwrap(), b"a");
+        assert!(!root.join("sub").join("x.md").exists());
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_save_to_a_share_trusts_its_host_like_a_read_does() {
+        // Save As into `\\host\share\` left the host untrusted until the
+        // file was reopened, so its relative images were refused. The write
+        // itself fails here (no such share); the attempt already touched it.
+        let doc = "//aonimark-saved.invalid/share/doc.md";
+        assert!(!crate::asset_protocol::is_trusted_host(doc));
+        let _ = tauri::async_runtime::block_on(save_file_content(
+            doc.to_owned(),
+            String::new(),
+            "UTF-8".to_owned(),
+        ));
+        assert!(crate::asset_protocol::is_trusted_host(
+            "//aonimark-saved.invalid/share/pic.png"
+        ));
+    }
 }
