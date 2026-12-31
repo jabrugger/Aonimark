@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Predvolené svetlé',
         defaultDark: 'Predvolené tmavé'
     },
+    about: {
+        website: 'Webová stránka',
+        repository: 'Zdrojový kód',
+        license: 'Licencia',
+    },
     tooltip: {
         menu: 'Ponuka',
         more: 'Viac',

@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Varsayılan Açık',
         defaultDark: 'Varsayılan Koyu'
     },
+    about: {
+        website: 'Web sitesi',
+        repository: 'Kaynak kodu',
+        license: 'Lisans',
+    },
     tooltip: {
         menu: 'Menü',
         more: 'Daha Fazla',

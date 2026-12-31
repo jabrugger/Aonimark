@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Светлая по умолчанию',
         defaultDark: 'Тёмная по умолчанию'
     },
+    about: {
+        website: 'Веб-сайт',
+        repository: 'Исходный код',
+        license: 'Лицензия',
+    },
     tooltip: {
         menu: 'Меню',
         more: 'Ещё',

@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Alapértelmezett világos',
         defaultDark: 'Alapértelmezett sötét'
     },
+    about: {
+        website: 'Weboldal',
+        repository: 'Forráskód',
+        license: 'Licenc',
+    },
     tooltip: {
         menu: 'Menü',
         more: 'Több',

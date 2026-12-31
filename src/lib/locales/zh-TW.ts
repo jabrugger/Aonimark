@@ -116,6 +116,11 @@ export default {
         close: '關閉',
         retry: '重試'
     },
+    about: {
+        website: '網站',
+        repository: '原始碼',
+        license: '授權條款',
+    },
     tooltip: {
         menu: '選單',
         more: '更多',

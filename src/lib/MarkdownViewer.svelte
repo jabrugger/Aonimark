@@ -9,6 +9,7 @@ import { fade } from 'svelte/transition';
 	import WysiwygEditor from './components/WysiwygEditor.svelte';
 	import Modal from './components/Modal.svelte';
 	import UpdateDialog from './components/UpdateDialog.svelte';
+	import AboutDialog from './components/AboutDialog.svelte';
 	import Toast from './components/Toast.svelte';
 	import { createWindowExit } from './sessions/windowExit.js';
 	import { createExternalChange } from './sessions/externalChange.svelte.js';
@@ -34,6 +35,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 	let mode = $state<'loading' | 'app'>('loading');
 	let isDisposed = false;
 	let showSettings = $state(false);
+	let showAbout = $state(false);
 	let isFocused = $state(true);
 	// A clean document follows its file on disk.
 	let liveMode = $state(true);
@@ -595,7 +597,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 		return {
 			mode,
 			osType: settings.osType,
-			overlayOpen: showSettings || modalState.show || promptModal.show,
+			overlayOpen: showSettings || showAbout || modalState.show || promptModal.show,
 			dialogOpen: modalState.show || promptModal.show,
 		};
 	}
@@ -739,7 +741,8 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 	onresetZoom={() => settings.resetZoom()}
 	theme={settings.theme}
 	onSetTheme={(t: string) => (settings.theme = resolveTheme(t))}
-	onopenSettings={() => (showSettings = true)} />
+	onopenSettings={() => (showSettings = true)}
+	onopenAbout={() => (showAbout = true)} />
 
 {#if mode === 'loading'}
 	<div class="loading-screen">
@@ -750,6 +753,7 @@ import { followTheme } from './utils/themeEffect.svelte.js';
 {:else}
 
 	<Settings show={showSettings} theme={settings.theme} onSetTheme={(t) => (settings.theme = t)} onclose={() => (showSettings = false)} />
+	<AboutDialog show={showAbout} onclose={() => (showAbout = false)} />
 
 	<div class="content-area">
 	{#if activeExternalChangeConflict}

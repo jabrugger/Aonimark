@@ -116,6 +116,11 @@ export default {
         close: '关闭',
         retry: '重试'
     },
+    about: {
+        website: '网站',
+        repository: '源代码',
+        license: '许可证',
+    },
     tooltip: {
         menu: '菜单',
         more: '更多',

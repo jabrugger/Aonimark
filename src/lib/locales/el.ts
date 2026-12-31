@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Προεπιλεγμένο φωτεινό',
         defaultDark: 'Προεπιλεγμένο σκοτεινό'
     },
+    about: {
+        website: 'Ιστότοπος',
+        repository: 'Πηγαίος κώδικας',
+        license: 'Άδεια χρήσης',
+    },
     tooltip: {
         menu: 'Μενού',
         more: 'Περισσότερα',

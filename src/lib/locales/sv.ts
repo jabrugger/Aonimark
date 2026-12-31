@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Ljust standard',
         defaultDark: 'Mörkt standard'
     },
+    about: {
+        website: 'Webbplats',
+        repository: 'Källkod',
+        license: 'Licens',
+    },
     tooltip: {
         menu: 'Meny',
         more: 'Mer',

@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Luminos implicit',
         defaultDark: 'Întunecat implicit'
     },
+    about: {
+        website: 'Site web',
+        repository: 'Cod sursă',
+        license: 'Licență',
+    },
     tooltip: {
         menu: 'Meniu',
         more: 'Mai mult',

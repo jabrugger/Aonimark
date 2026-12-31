@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Clair par défaut',
         defaultDark: 'Sombre par défaut'
     },
+    about: {
+        website: 'Site web',
+        repository: 'Code source',
+        license: 'Licence',
+    },
     tooltip: {
         menu: 'Menu',
         more: 'Plus',
