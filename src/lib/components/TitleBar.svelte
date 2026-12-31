@@ -328,8 +328,8 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 						class="home-menu-footer"
 						onclick={() => {
 							popovers.homeMenuOpen = false;
-							openUrl('https://github.com/jabrugger/Aonimark')
-								.catch(() => window.open('https://github.com/jabrugger/Aonimark', '_blank'));
+							openUrl('https://ideaworks.com.ar/software/aonimark/')
+								.catch(() => window.open('https://ideaworks.com.ar/software/aonimark/', '_blank'));
 						}}>
 						v{appVersion}
 					</button>

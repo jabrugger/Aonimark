@@ -13,7 +13,7 @@
 		onclose,
 	} = $props<{ show?: boolean; theme?: ThemeSetting; onSetTheme?: (t: ThemeSetting) => void; onclose: () => void }>();
 
-	const REPOSITORY_URL = 'https://github.com/jabrugger/Aonimark';
+	const WEBSITE_URL = 'https://ideaworks.com.ar/software/aonimark/';
 
 	let appVersion = $state('');
 
@@ -77,8 +77,8 @@
 		<button class="footer-btn" onclick={() => updateStore.openDialog()}>
 			{t('menu.checkForUpdates', settings.language)}
 		</button>
-		<button class="footer-btn" onclick={() => openUrl(REPOSITORY_URL).catch(() => window.open(REPOSITORY_URL, '_blank'))}>
-			{t('menu.github', settings.language)}{appVersion ? ` · v${appVersion}` : ''}
+		<button class="footer-btn" onclick={() => openUrl(WEBSITE_URL).catch(() => window.open(WEBSITE_URL, '_blank'))}>
+			ideaworks.com.ar{appVersion ? ` · v${appVersion}` : ''}
 		</button>
 	</div>
 </Dialog>
