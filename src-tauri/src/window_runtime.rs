@@ -561,13 +561,13 @@ pub fn deliver_opened_path<R: Runtime>(app: &AppHandle<R>, path: String) {
 /// Dropped, silently, because there is nothing to open and no channel here to
 /// report on:
 /// - a directory, and any argument with a trailing separator, which spells a
-///   directory whether or not one exists there. `markpad ~/notes/` otherwise
+///   directory whether or not one exists there. `aonimark ~/notes/` otherwise
 ///   opens a tab whose path is a directory: every read of it fails, and the
 ///   tab has a path so `serializeState` persists it — the failure then repeats
 ///   on every later launch until the user closes the tab.
 /// - the empty string, which names no file at all.
 ///
-/// A path that does not exist is KEPT. `markpad draft.md` naming a file yet to
+/// A path that does not exist is KEPT. `aonimark draft.md` naming a file yet to
 /// be written is the request `vim` and `code` answer with an empty buffer at
 /// that name, and nothing here can tell it from a typo; dropping it would
 /// answer a deliberate request with an empty window. An existing file that is

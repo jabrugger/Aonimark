@@ -431,7 +431,7 @@ pub(crate) mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        std::env::temp_dir().join(format!("markpad-{tag}-{nonce}"))
+        std::env::temp_dir().join(format!("aonimark-{tag}-{nonce}"))
     }
 
     /// A directory to work in, so the case/normalization probes below cannot
@@ -672,7 +672,7 @@ pub(crate) mod tests {
             .unwrap()
             .flatten()
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| name.contains("markpad-tmp"))
+            .filter(|name| name.contains("aonimark-tmp"))
             .collect();
         assert!(
             leftovers.is_empty(),
@@ -732,7 +732,7 @@ pub(crate) mod tests {
             .unwrap()
             .flatten()
             .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .filter(|name| name.contains("markpad-tmp"))
+            .filter(|name| name.contains("aonimark-tmp"))
             .collect();
         assert!(
             leftovers.is_empty(),

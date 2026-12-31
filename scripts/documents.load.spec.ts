@@ -104,7 +104,7 @@ describe('document load failure', () => {
 });
 
 // Live Mode reloads the open file when something else writes it — git
-// checkout, a cloud sync, a second Markpad window. The reload path
+// checkout, a cloud sync, a second Aonimark window. The reload path
 // replaces rawContent AND originalContent, so a buffer with unsaved edits is
 // not just overwritten, it stops looking dirty afterwards: the user cannot
 // even tell what they lost. Turning Live Mode ON must likewise never pull

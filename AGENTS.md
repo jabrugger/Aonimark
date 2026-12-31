@@ -2,7 +2,7 @@
 
 Guidelines for AI agents working on Aonimark.
 
-Aonimark is a Tauri v2 app: a WYSIWYG Markdown editor, one document per window. Frontend: Svelte 5 + TypeScript + Vite, with Milkdown for editing. Backend: Rust (Tauri commands). It began as a fork of Markpad.
+Aonimark is a Tauri v2 app: a WYSIWYG Markdown editor, one document per window. Frontend: Svelte 5 + TypeScript + Vite, with Milkdown for editing. Backend: Rust (Tauri commands). Originally based on Markpad.
 
 ## Commands
 

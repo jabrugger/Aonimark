@@ -153,7 +153,7 @@ describe('path identity on a case-folding volume', () => {
 	});
 
 	// On Windows the filesystem folds case: `/notes/A.md` and
-	// `/notes/a.md` are ONE file. Markpad compared paths with
+	// `/notes/a.md` are ONE file. Aonimark compared paths with
 	// exact string equality in three places, and each of them broke differently
 	// when the same file arrived under two spellings:
 	//

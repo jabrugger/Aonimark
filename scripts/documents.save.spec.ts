@@ -939,7 +939,7 @@ describe('lossy save refusal scope', () => {
  * #372: a document in a legacy encoding (GBK, Big5, Shift-JIS, CP-1252 …) is
  * detected and decoded on open, and a save writes it back as the SAME
  * encoding — the behaviour Notepad, VS Code and Typora all have, and the one
- * an app that calls itself "the Notepad equivalent for Markdown" is measured
+ * an app that calls itself "the WordPad of Markdown" is measured
  * against.
  *
  * The decoding and encoding themselves are Rust and are tested there

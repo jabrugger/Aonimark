@@ -48,7 +48,7 @@ echo "Starting $(basename "$APPIMAGE") on $IMAGE for ${SECONDS_TO_LIVE}s"
 # `-i` with a heredoc keeps the inner script out of a quoting maze.
 # APPIMAGE_EXTRACT_AND_RUN because the container has no FUSE to mount with.
 docker run --rm -i \
-	-v "$APPIMAGE:/tmp/Markpad.AppImage:ro" \
+	-v "$APPIMAGE:/tmp/Aonimark.AppImage:ro" \
 	-e SECONDS_TO_LIVE="$SECONDS_TO_LIVE" \
 	-e APPIMAGE_EXTRACT_AND_RUN=1 \
 	"$IMAGE" bash -s <<'INNER'
@@ -68,7 +68,7 @@ set -euo pipefail
 pacman -Sy --noconfirm --needed xorg-server-xvfb mesa gtk3 ttf-dejavu >/dev/null 2>&1
 
 cd /tmp
-cp Markpad.AppImage app.AppImage
+cp Aonimark.AppImage app.AppImage
 chmod +x app.AppImage
 
 echo "host graphics stack:"
@@ -89,16 +89,16 @@ if [ "$rc" != "124" ]; then
 	if grep -q 'error while loading shared libraries' /tmp/output; then
 		echo "::error::the container is missing a library the AppImage expects the host to provide. Add it to the pacman line in scripts/smoke-appimage.sh; this is the test's environment, not a defect in the build." >&2
 	else
-		echo "::error::Markpad exited on its own after less than ${SECONDS_TO_LIVE}s (exit $rc). It should still have been running." >&2
+		echo "::error::Aonimark exited on its own after less than ${SECONDS_TO_LIVE}s (exit $rc). It should still have been running." >&2
 	fi
 	exit 1
 fi
 
 # The failure that does not kill the process. Both #463 and #498 printed this.
 if grep -qE 'EGL_BAD_PARAMETER|Could not create default EGL display|Aborting\.\.\.' /tmp/output; then
-	echo "::error::Markpad started but WebKit aborted -- the blank-window failure of #463 and #498, on a host newer than the builder." >&2
+	echo "::error::Aonimark started but WebKit aborted -- the blank-window failure of #463 and #498, on a host newer than the builder." >&2
 	exit 1
 fi
 
-echo "Markpad was still running after ${SECONDS_TO_LIVE}s with no abort in its output."
+echo "Aonimark was still running after ${SECONDS_TO_LIVE}s with no abort in its output."
 INNER

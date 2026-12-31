@@ -223,7 +223,7 @@ export function createDocumentSession(options: DocumentSessionOptions) {
 
 	/**
 	 * Dirty file tabs whose file changed since their baseline. At startup these are
-	 * restored backups the disk moved under while Markpad was closed: no watcher
+	 * restored backups the disk moved under while Aonimark was closed: no watcher
 	 * event will ever report that change, so it is asked here.
 	 */
 	async function dirtyTabsChangedOnDisk(): Promise<string[]> {

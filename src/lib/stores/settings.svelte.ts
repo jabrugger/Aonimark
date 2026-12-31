@@ -209,7 +209,7 @@ function loadPersistedSettings<T>(target: T, entries: readonly PersistedSetting<
  * Wires `entries` up to localStorage. Must be called inside an effect root.
  *
  * One effect per key, instead of one effect reading every field: a change to
- * setting A then rewrites only A's key. Markpad opens several windows, each a
+ * setting A then rewrites only A's key. Aonimark opens several windows, each a
  * separate webview with its own store instance, all sharing one localStorage —
  * with a single all-fields effect, any change in window B rewrote all ~30 keys
  * from B's construction-time snapshot and threw away whatever window A had just

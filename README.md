@@ -43,4 +43,4 @@ Checks: `npm run check`, `npm run lint`, `npm test`, `npm run test:vitest`, and 
 
 Report bugs and ideas on the [issue tracker](https://github.com/jabrugger/Aonimark/issues). See [AGENTS.md](AGENTS.md) for the coding guidelines and [RELEASING.md](RELEASING.md) for how releases are made.
 
-Aonimark began as a fork of [Markpad](https://github.com/sftwrdotdev/Markpad) and keeps its BSD 3-Clause license.
+Aonimark was originally based on [Markpad](https://github.com/sftwrdotdev/Markpad) and keeps its BSD 3-Clause license.

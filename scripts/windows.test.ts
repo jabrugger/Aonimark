@@ -96,7 +96,7 @@ describe('closing a window walks its dirty tabs', () => {
 });
 
 describe('window title capability', () => {
-	test('all Markpad windows may update their native title', () => {
+	test('all Aonimark windows may update their native title', () => {
 		const capability = JSON.parse(readSource('src-tauri/capabilities/default.json')) as { permissions: unknown[] };
 		assert.ok(
 			capability.permissions.includes('core:window:allow-set-title'),

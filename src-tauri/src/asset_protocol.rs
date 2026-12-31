@@ -353,7 +353,7 @@ mod tests {
     fn temp_file(tag: &str, contents: &[u8]) -> PathBuf {
         let nonce = NONCE.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!(
-            "markpad-asset-{tag}-{}-{nonce}.png",
+            "aonimark-asset-{tag}-{}-{nonce}.png",
             std::process::id()
         ));
         std::fs::write(&path, contents).unwrap();
@@ -405,7 +405,7 @@ mod tests {
 
     #[test]
     fn a_missing_file_is_404_rather_than_an_error() {
-        let path = std::env::temp_dir().join("markpad-asset-does-not-exist.png");
+        let path = std::env::temp_dir().join("aonimark-asset-does-not-exist.png");
         let response = respond(&request(path.to_str().unwrap()), &allow_all);
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
@@ -536,14 +536,14 @@ mod tests {
     fn a_unc_path_is_refused_before_the_scope_or_the_filesystem_sees_it() {
         // The scope check canonicalizes, which is itself the SMB connection.
         let response = respond(
-            &request(r"\\markpad-untrusted.invalid\share\a.png"),
+            &request(r"\\aonimark-untrusted.invalid\share\a.png"),
             &|_| panic!("the scope was consulted"),
         );
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
 
-        trust_document_host(r"\\markpad-trusted.invalid\share\doc.md");
+        trust_document_host(r"\\aonimark-trusted.invalid\share\doc.md");
         let asked = std::cell::Cell::new(false);
-        respond(&request("//markpad-trusted.invalid/share/a.png"), &|_| {
+        respond(&request("//aonimark-trusted.invalid/share/a.png"), &|_| {
             asked.set(true);
             false
         });

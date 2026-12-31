@@ -105,8 +105,8 @@ describe('auto-save debounce', () => {
 
 
 describe('the Open dialog', () => {
-	test('the Open dialog offers every extension Markpad treats as a document', () => {
-		// Markpad opens, renders and saves `.txt` like any other note (#535); a
+	test('the Open dialog offers every extension Aonimark treats as a document', () => {
+		// Aonimark opens, renders and saves `.txt` like any other note (#535); a
 		// shorter list hid those files behind "All Files".
 		const [markdown, all] = MARKDOWN_OPEN_FILTERS;
 		assert.deepEqual([...markdown.extensions].sort(), ['markdown', 'md', 'mdown', 'mkd', 'txt']);
@@ -129,7 +129,7 @@ describe('file associations', () => {
 		};
 	};
 
-	// Every extension Markpad treats as a Markdown document is associated, except
+	// Every extension Aonimark treats as a Markdown document is associated, except
 	// `.txt`: claiming it takes the Text Document association away from Notepad
 	// (#179). An extension added to either list fails here until the other follows.
 	test('installer associates every Markdown extension except txt', () => {
