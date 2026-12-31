@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Licht standaard',
         defaultDark: 'Donker standaard'
     },
+    about: {
+        website: 'Website',
+        repository: 'Broncode',
+        license: 'Licentie',
+    },
     tooltip: {
         menu: 'Menu',
         more: 'Meer',

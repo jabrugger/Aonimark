@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Hell Standard',
         defaultDark: 'Dunkel Standard'
     },
+    about: {
+        website: 'Website',
+        repository: 'Quellcode',
+        license: 'Lizenz',
+    },
     tooltip: {
         menu: 'Menü',
         more: 'Mehr',

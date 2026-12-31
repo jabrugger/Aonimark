@@ -116,6 +116,11 @@ export default {
         close: '閉じる',
         retry: '再試行'
     },
+    about: {
+        website: 'ウェブサイト',
+        repository: 'ソースコード',
+        license: 'ライセンス',
+    },
     tooltip: {
         menu: 'メニュー',
         more: 'その他',

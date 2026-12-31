@@ -184,6 +184,11 @@ const en = {
         close: 'Close',
         retry: 'Retry'
     },
+    about: {
+        website: 'Website',
+        repository: 'Source code',
+        license: 'License',
+    },
     tooltip: {
         menu: 'Menu',
         more: 'More',

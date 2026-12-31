@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { commands } from '../bindings.js';
-	import { openUrl } from '@tauri-apps/plugin-opener';
+	import { openExternal, WEBSITE_URL } from '../utils/links.js';
 	import { fly } from 'svelte/transition';
 	import iconUrl from '../../assets/icon.png';
 	import { tabManager } from '../stores/tabs.svelte.js';
@@ -36,6 +36,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 		theme = 'system',
 		onSetTheme,
 		onopenSettings,
+		onopenAbout,
 	} = $props<{
 		isFocused: boolean;
 		currentFile: string;
@@ -60,6 +61,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 		theme?: string;
 		onSetTheme?: (theme: string) => void;
 		onopenSettings?: () => void;
+		onopenAbout?: () => void;
 	}>();
 
 	const appWindow = getCurrentWindow();
@@ -313,6 +315,16 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 						{t('menu.checkForUpdates', currentLanguage)}
 					</button>
 					<button
+						class="home-menu-item"
+						onclick={() => {
+							popovers.homeMenuOpen = false;
+							onopenAbout?.();
+						}}>
+						<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+							><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+						{t('menu.about', currentLanguage)}
+					</button>
+					<button
 					class="home-menu-item"
 					onclick={() => {
 						popovers.homeMenuOpen = false;
@@ -328,8 +340,7 @@ import { TitleBarPopovers, containClick } from '../stores/titleBarPopovers.svelt
 						class="home-menu-footer"
 						onclick={() => {
 							popovers.homeMenuOpen = false;
-							openUrl('https://ideaworks.com.ar/software/aonimark/')
-								.catch(() => window.open('https://ideaworks.com.ar/software/aonimark/', '_blank'));
+							openExternal(WEBSITE_URL);
 						}}>
 						v{appVersion}
 					</button>

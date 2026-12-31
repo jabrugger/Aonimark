@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Standard lys',
         defaultDark: 'Standard mørk'
     },
+    about: {
+        website: 'Websted',
+        repository: 'Kildekode',
+        license: 'Licens',
+    },
     tooltip: {
         menu: 'Menu',
         more: 'Mere',

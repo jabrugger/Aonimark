@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Standard lys',
         defaultDark: 'Standard mørk'
     },
+    about: {
+        website: 'Nettsted',
+        repository: 'Kildekode',
+        license: 'Lisens',
+    },
     tooltip: {
         menu: 'Meny',
         more: 'Mer',

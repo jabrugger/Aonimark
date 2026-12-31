@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Default Terang',
         defaultDark: 'Default Gelap'
     },
+    about: {
+        website: 'Situs web',
+        repository: 'Kode sumber',
+        license: 'Lisensi',
+    },
     tooltip: {
         menu: 'Menu',
         more: 'Lainnya',

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { getVersion } from '@tauri-apps/api/app';
 	import Dialog from './Dialog.svelte';
 	import { settings, resolveTheme, type ThemeSetting } from '../stores/settings.svelte.js';
 	import { updateStore } from '../stores/update.svelte.js';
 	import { t, getSupportedLanguages, type LanguageCode } from '../utils/i18n.js';
+	import { openExternal, WEBSITE_URL } from '../utils/links.js';
 
 	let {
 		show = false,
@@ -12,8 +12,6 @@
 		onSetTheme,
 		onclose,
 	} = $props<{ show?: boolean; theme?: ThemeSetting; onSetTheme?: (t: ThemeSetting) => void; onclose: () => void }>();
-
-	const WEBSITE_URL = 'https://ideaworks.com.ar/software/aonimark/';
 
 	let appVersion = $state('');
 
@@ -77,7 +75,7 @@
 		<button class="footer-btn" onclick={() => updateStore.openDialog()}>
 			{t('menu.checkForUpdates', settings.language)}
 		</button>
-		<button class="footer-btn" onclick={() => openUrl(WEBSITE_URL).catch(() => window.open(WEBSITE_URL, '_blank'))}>
+		<button class="footer-btn" onclick={() => openExternal(WEBSITE_URL)}>
 			ideaworks.com.ar{appVersion ? ` · v${appVersion}` : ''}
 		</button>
 	</div>

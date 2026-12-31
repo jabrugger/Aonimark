@@ -121,6 +121,11 @@ export default {
         defaultLight: '기본 밝게',
         defaultDark: '기본 어둡게'
     },
+    about: {
+        website: '웹사이트',
+        repository: '소스 코드',
+        license: '라이선스',
+    },
     tooltip: {
         menu: '메뉴',
         more: '더 보기',

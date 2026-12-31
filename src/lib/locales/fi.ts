@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Oletus vaalea',
         defaultDark: 'Oletus tumma'
     },
+    about: {
+        website: 'Verkkosivusto',
+        repository: 'Lähdekoodi',
+        license: 'Lisenssi',
+    },
     tooltip: {
         menu: 'Valikko',
         more: 'Lisää',

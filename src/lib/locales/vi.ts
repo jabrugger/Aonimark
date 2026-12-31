@@ -121,6 +121,11 @@ export default {
         defaultLight: 'Sáng mặc định',
         defaultDark: 'Tối mặc định'
     },
+    about: {
+        website: 'Trang web',
+        repository: 'Mã nguồn',
+        license: 'Giấy phép',
+    },
     tooltip: {
         menu: 'Menu',
         more: 'Thêm',
